@@ -142,9 +142,8 @@ void KarukanState::keyEvent(KeyEvent& keyEvent) {
         keyEvent.filterAndAccept();
     }
 
-    if (alphabet != static_cast<bool>(karukan_engine_is_alphabet_mode(rustEngine_))) {
-        ic_->updateUserInterface(UserInterfaceComponent::StatusArea);
-    } else if (alphabet && !consumed && karukan_engine_is_empty(rustEngine_)) {
+    const bool modeChanged = alphabet != static_cast<bool>(karukan_engine_is_alphabet_mode(rustEngine_));
+    if (!modeChanged && alphabet && !consumed && karukan_engine_is_empty(rustEngine_)) {
         return;
     }
 
@@ -152,6 +151,9 @@ void KarukanState::keyEvent(KeyEvent& keyEvent) {
     // change engine state and produce UI actions. The has_* flags in the
     // Rust engine guard against unnecessary updates.
     updateUI();
+    if (modeChanged) {
+        engine_->modeChanged(ic_);
+    }
 }
 
 void KarukanState::reset() {
@@ -314,6 +316,17 @@ void KarukanEngine::deactivate(const InputMethodEntry& entry, InputContextEvent&
     // reset() clears inputPanel (preedit/candidates/aux) and flushes UI
     state->reset();
     ic->updateUserInterface(UserInterfaceComponent::StatusArea);
+}
+
+void KarukanEngine::modeChanged(InputContext* ic) {
+    ic->updateUserInterface(UserInterfaceComponent::StatusArea);
+    if (ic->hasFocus()) {
+        instance_->showInputMethodInformation(ic);
+    }
+}
+
+std::string KarukanEngine::subMode(const InputMethodEntry&, InputContext& ic) {
+    return karukan_engine_is_alphabet_mode(ic.propertyFor(&factory_)->rustEngine()) ? "英数字" : "かな";
 }
 
 std::string KarukanEngine::subModeLabelImpl(const InputMethodEntry&, InputContext& ic) {

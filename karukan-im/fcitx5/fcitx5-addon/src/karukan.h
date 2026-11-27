@@ -74,6 +74,8 @@ public:
     void activate(const InputMethodEntry& entry, InputContextEvent& event) override;
     void deactivate(const InputMethodEntry& entry, InputContextEvent& event) override;
 
+    void modeChanged(InputContext* ic);
+    std::string subMode(const InputMethodEntry&, InputContext& ic) override;
     std::string subModeLabelImpl(const InputMethodEntry&, InputContext& ic) override;
     std::string subModeIconImpl(const InputMethodEntry&, InputContext& ic) override;
 
