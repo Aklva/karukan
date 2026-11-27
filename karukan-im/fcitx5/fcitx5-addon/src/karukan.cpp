@@ -253,7 +253,11 @@ void KarukanState::emitPendingCommit() {
 KarukanEngine::KarukanEngine(Instance* instance)
     : instance_(instance),
       factory_([this](InputContext& ic) { return new KarukanState(this, &ic); }) {
+#ifdef KARUKAN_DEVELOPMENT
+    instance_->inputContextManager().registerProperty("karukanDevState", &factory_);
+#else
     instance_->inputContextManager().registerProperty("karukanState", &factory_);
+#endif
 }
 
 KarukanEngine::~KarukanEngine() = default;

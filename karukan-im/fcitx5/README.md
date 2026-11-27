@@ -51,6 +51,16 @@ fcitx5 -r
 > 設定している場合はそちらが優先されます。手元で `cargo build --release` を直接叩くと
 > フラグの差でリビルドが走る点だけ注意してください。
 
+### Nix 版とローカル開発版を併用する
+
+リポジトリのルートで以下を実行し、fcitx5 を再起動してください。
+
+```bash
+nix develop -c ./karukan-im/fcitx5/install-dev.sh
+```
+
+fcitx5 設定の「入力メソッド」で、パッケージ版の「Karukan」とチェックアウトからビルドした「Karukan (開発版)」を個別に追加できます。英語表示での開発版の名前は「Karukan (Development)」です。開発版を更新するには同じコマンドを再実行して fcitx5 を再起動します。開発版はこのチェックアウトの `target/debug` を参照し、設定・辞書・学習履歴は通常版と共有します。
+
 ### Build & Install (ユーザーローカル)
 
 `~/.local` にインストールします。sudo 不要ですが、`FCITX_ADDON_DIRS` の手動設定が必要です。
