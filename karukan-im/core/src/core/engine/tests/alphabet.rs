@@ -385,3 +385,17 @@ fn alphabet_space_edits_an_open_conversion() {
     assert_eq!(engine.input_buf.display(), "あい ");
     assert!(engine.is_alphabet_mode());
 }
+
+#[test]
+fn ctrl_j_in_empty_kana_is_consumed_without_starting_a_chunk() {
+    let mut engine = InputMethodEngine::new();
+    let result = engine.process_key(&press_ctrl(Keysym::KEY_J));
+    assert!(result.consumed && result.actions.is_empty());
+    assert!(engine.state().is_empty() && engine.chunk_breaks.is_empty());
+    assert!(!engine.is_alphabet_mode());
+    assert!(
+        !engine
+            .process_key(&press_ctrl_shift(Keysym::KEY_J))
+            .consumed
+    );
+}

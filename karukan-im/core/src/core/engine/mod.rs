@@ -639,12 +639,18 @@ impl InputMethodEngine {
             return EngineResult::not_consumed();
         }
 
-        if self.is_alphabet_mode() {
-            if key.modifiers == super::keycode::KeyModifiers::new().with_control(true)
-                && matches!(key.keysym, Keysym::KEY_J | Keysym::KEY_J_UPPER)
-            {
+        if key.modifiers == super::keycode::KeyModifiers::new().with_control(true)
+            && matches!(key.keysym, Keysym::KEY_J | Keysym::KEY_J_UPPER)
+        {
+            if self.is_alphabet_mode() {
                 return self.switch_mode(InputMode::Hiragana);
             }
+            if self.state.is_empty() {
+                return EngineResult::consumed();
+            }
+        }
+
+        if self.is_alphabet_mode() {
             if self.state.is_empty() {
                 return EngineResult::not_consumed();
             }
