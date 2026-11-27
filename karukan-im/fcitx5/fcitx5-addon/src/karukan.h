@@ -5,6 +5,8 @@
 #ifndef FCITX5_KARUKAN_KARUKAN_H
 #define FCITX5_KARUKAN_KARUKAN_H
 
+#include <unordered_set>
+
 #include <fcitx/addonfactory.h>
 #include <fcitx/addonmanager.h>
 #include <fcitx/candidatelist.h>
@@ -74,7 +76,7 @@ public:
     void activate(const InputMethodEntry& entry, InputContextEvent& event) override;
     void deactivate(const InputMethodEntry& entry, InputContextEvent& event) override;
 
-    void modeChanged(InputContext* ic);
+    void modeChanged(InputContext* ic, bool alphabet);
     std::string subMode(const InputMethodEntry&, InputContext& ic) override;
     std::string subModeLabelImpl(const InputMethodEntry&, InputContext& ic) override;
     std::string subModeIconImpl(const InputMethodEntry&, InputContext& ic) override;
@@ -83,6 +85,7 @@ public:
 
 private:
     Instance* instance_;
+    std::unordered_set<std::string> alphabetPrograms_;
     FactoryFor<KarukanState> factory_;
 };
 

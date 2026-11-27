@@ -243,6 +243,23 @@ fn test_reset() {
 }
 
 #[test]
+fn client_reset_preserves_direct_input_between_edits() {
+    let e = TestEngine::new();
+    assert!(e.press(XKB_KEY_A));
+    assert!(e.press(XKB_KEY_LOWER_L));
+    for key in [XKB_KEY_RETURN, XKB_KEY_BACKSPACE, 0xffff, XKB_KEY_A] {
+        karukan_engine_reset(e.ptr());
+        assert!(!e.press(key));
+        assert_eq!(karukan_engine_is_alphabet_mode(e.ptr()), 1);
+        assert_eq!(e.preedit_len(), 0);
+        assert!(!e.has_commit());
+    }
+    assert!(e.press_with('j' as u32, CONTROL_MASK));
+    assert!(e.press(XKB_KEY_A));
+    assert_eq!(e.preedit(), "あ");
+}
+
+#[test]
 fn test_key_release_ignored() {
     let e = TestEngine::new();
     assert!(!e.release(XKB_KEY_A));

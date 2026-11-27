@@ -152,7 +152,7 @@ void KarukanState::keyEvent(KeyEvent& keyEvent) {
     // Rust engine guard against unnecessary updates.
     updateUI();
     if (modeChanged) {
-        engine_->modeChanged(ic_);
+        engine_->modeChanged(ic_, !alphabet);
     }
 }
 
@@ -283,6 +283,9 @@ void KarukanEngine::activate(const InputMethodEntry& entry, InputContextEvent& e
     auto* ic = event.inputContext();
     auto* state = ic->propertyFor(&factory_);
 
+    // Browsers may replace the input context while editing the same field.
+    karukan_engine_restore_input_mode(state->rustEngine(), alphabetPrograms_.count(ic->program()));
+
     // Capture surrounding text on activation for accurate context.
     // For apps without SurroundingText capability, this clears the context.
     if (state->rustEngine()) {
@@ -318,7 +321,12 @@ void KarukanEngine::deactivate(const InputMethodEntry& entry, InputContextEvent&
     ic->updateUserInterface(UserInterfaceComponent::StatusArea);
 }
 
-void KarukanEngine::modeChanged(InputContext* ic) {
+void KarukanEngine::modeChanged(InputContext* ic, bool alphabet) {
+    if (alphabet) {
+        alphabetPrograms_.insert(ic->program());
+    } else {
+        alphabetPrograms_.erase(ic->program());
+    }
     ic->updateUserInterface(UserInterfaceComponent::StatusArea);
     if (ic->hasFocus()) {
         instance_->showInputMethodInformation(ic);

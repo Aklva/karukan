@@ -62,6 +62,9 @@ int karukan_engine_process_key(
  */
 void karukan_engine_reset(KarukanEngine* engine);
 
+/** Restore the application's input mode if the engine has no composition. */
+void karukan_engine_restore_input_mode(KarukanEngine* engine, int alphabet);
+
 /*
  * Set the surrounding text context from the editor.
  * This provides the actual text around the cursor for better conversion accuracy.

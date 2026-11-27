@@ -282,9 +282,13 @@ impl InputMethodEngine {
     /// the session. fcitx5 may send reset events between activate
     /// and the first keyEvent, which would wipe the context.
     pub fn reset(&mut self) {
-        self.state = InputState::Empty;
+        self.reset_composition();
         self.mode = ModeState::default();
-        self.clear_composition();
+    }
+
+    /// A client can reset preedit between keystrokes without changing input mode.
+    pub fn reset_composition(&mut self) {
+        self.end_composition();
         self.metrics = ConversionMetrics::default();
     }
 
@@ -505,6 +509,17 @@ impl InputMethodEngine {
     /// Whether the frontend should display the alphabet-mode indicator.
     pub fn is_alphabet_mode(&self) -> bool {
         self.mode.current() == InputMode::Alphabet
+    }
+
+    /// Restore the persistent mode when fcitx activates an idle input context.
+    pub fn restore_input_mode(&mut self, alphabet: bool) {
+        if self.state.is_empty() {
+            self.mode.set(if alphabet {
+                InputMode::Alphabet
+            } else {
+                InputMode::Hiragana
+            });
+        }
     }
 
     fn switch_mode(&mut self, mode: InputMode) -> EngineResult {

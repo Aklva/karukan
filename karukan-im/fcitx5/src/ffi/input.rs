@@ -32,11 +32,17 @@ pub extern "C" fn karukan_engine_process_key(
 #[unsafe(no_mangle)]
 pub extern "C" fn karukan_engine_reset(engine: *mut KarukanEngine) {
     let engine = ffi_mut!(engine);
-    engine.engine.reset();
+    engine.engine.reset_composition();
     engine.preedit = super::PreeditCache::default();
     engine.candidates = super::CandidateCache::default();
     engine.commit = super::CommitCache::default();
     engine.aux = super::AuxCache::default();
+}
+
+/// Restore the application's last selected mode on activation.
+#[unsafe(no_mangle)]
+pub extern "C" fn karukan_engine_restore_input_mode(engine: *mut KarukanEngine, alphabet: c_int) {
+    ffi_mut!(engine).engine.restore_input_mode(alphabet != 0);
 }
 
 /// Set the surrounding text context from the editor
