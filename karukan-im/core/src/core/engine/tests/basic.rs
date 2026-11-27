@@ -111,7 +111,7 @@ fn double_space_in_empty_hiragana_commits_two_fullwidth_spaces() {
 fn space_in_empty_alphabet_passes_through() {
     // Direct input takes the ASCII space whatever the setting says.
     let mut engine = fullwidth_space_engine();
-    engine.mode.enter_temporary(InputMode::Alphabet);
+    engine.mode.set(InputMode::Alphabet);
 
     let result = engine.process_key(&press_key(Keysym::SPACE));
     assert!(!result.consumed);

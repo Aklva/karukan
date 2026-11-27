@@ -133,8 +133,7 @@ pub struct InputMethodEngine {
     /// Rests a model that overran its time budget, so a machine too busy
     /// to convert in time still takes keystrokes
     guard: OverloadGuard,
-    /// Current input mode plus the mode to come back to when a temporary
-    /// mode (Emoji, Alphabet) ends — see [`ModeState`]
+    /// Current input mode, independent of the composition.
     mode: ModeState,
     /// Composition record: per-display-char elements plus the caret
     input_buf: InputBuffer,
@@ -308,7 +307,7 @@ impl InputMethodEngine {
     fn end_composition(&mut self) {
         self.clear_composition();
         self.state = InputState::Empty;
-        self.mode.exit_temporary();
+        self.mode.finish_composition();
     }
 
     /// The candidate list currently on screen: the conversion's own list, or
@@ -468,6 +467,11 @@ impl InputMethodEngine {
         if !key.keysym.is_mode_toggle_key() {
             return None;
         }
+        // With no preedit, a physical modifier belongs to the application
+        // (including the first press of a right-Super or AltGr shortcut).
+        if self.is_alphabet_mode() && self.state.is_empty() && key.keysym.is_modifier() {
+            return None;
+        }
         // 変換 is an ordinary key, not a modifier: a modified chord
         // (Ctrl+変換 etc.) may be an app or fcitx5 shortcut, so only the
         // bare press acts as the toggle. The right-modifier keysyms are
@@ -481,7 +485,7 @@ impl InputMethodEngine {
         // the reading is safe to record in the kana-keyed learning cache.
         // Alphabet is exempt: it only says how the next keystroke is read,
         // and Shift+letter can enter it here (typing refines the reading
-        // instead of committing), so this is the only way back out.
+        // instead of committing).
         if matches!(self.state, InputState::Conversion { .. })
             && self.mode.current() != InputMode::Alphabet
         {
@@ -493,29 +497,38 @@ impl InputMethodEngine {
             // No settling — the mode switch must not touch the elements, so
             // live romaji (`ky` typed before an alphabet word) still combines
             // after coming back to kana mode.
-            self.mode.exit_temporary();
-            // An open candidate window keeps its own line, mode indicator
-            // included: a composing line here would hide the source-filter
-            // header mid-view.
-            let aux = match &self.state {
-                InputState::Conversion {
-                    reading,
-                    candidates,
-                    ..
-                } => self.format_aux_conversion(reading, candidates),
-                _ => self.format_aux_composing(),
-            };
-            if matches!(self.state, InputState::Composing { .. }) {
-                let preedit = self.set_composing_state();
-                return Some(
-                    EngineResult::consumed()
-                        .with_action(EngineAction::UpdatePreedit(preedit))
-                        .with_action(EngineAction::UpdateAuxText(aux)),
-                );
-            }
-            return Some(EngineResult::consumed().with_action(EngineAction::UpdateAuxText(aux)));
+            return Some(self.switch_mode(InputMode::Hiragana));
         }
         Some(EngineResult::not_consumed())
+    }
+
+    /// Whether the frontend should display the alphabet-mode indicator.
+    pub fn is_alphabet_mode(&self) -> bool {
+        self.mode.current() == InputMode::Alphabet
+    }
+
+    fn switch_mode(&mut self, mode: InputMode) -> EngineResult {
+        self.mode.set(mode);
+        let settle = mode == InputMode::Alphabet && !self.input_buf.pending().is_empty();
+        if settle {
+            self.edit_with_chunk_breaks(|e| e.input_buf.settle_pending(&e.converters.romaji));
+        }
+        match &self.state {
+            InputState::Empty => EngineResult::consumed()
+                .with_action(EngineAction::HideCandidates)
+                .with_action(EngineAction::HideAuxText),
+            InputState::Conversion {
+                reading,
+                candidates,
+                ..
+            } => EngineResult::consumed().with_action(EngineAction::UpdateAuxText(
+                self.format_aux_conversion(reading, candidates),
+            )),
+            InputState::Composing { .. } if settle => self.refresh_input_state(),
+            InputState::Composing { .. } => EngineResult::consumed()
+                .with_action(EngineAction::UpdatePreedit(self.set_composing_state()))
+                .with_action(EngineAction::UpdateAuxText(self.format_aux_composing())),
+        }
     }
 
     /// Text the engine did not type, at the width its groups are
@@ -624,6 +637,25 @@ impl InputMethodEngine {
         // Only process key presses
         if !key.is_press {
             return EngineResult::not_consumed();
+        }
+
+        if self.is_alphabet_mode() {
+            if key.modifiers == super::keycode::KeyModifiers::new().with_control(true)
+                && matches!(key.keysym, Keysym::KEY_J | Keysym::KEY_J_UPPER)
+            {
+                return self.switch_mode(InputMode::Hiragana);
+            }
+            if self.state.is_empty() {
+                return EngineResult::not_consumed();
+            }
+        } else if self.mode.current() == InputMode::Hiragana
+            && key.keysym == Keysym::KEY_L
+            && !key.modifiers.any()
+        {
+            let pending = self.input_buf.pending();
+            if !self.converters.romaji.continues_rule(&pending, 'l') {
+                return self.switch_mode(InputMode::Alphabet);
+            }
         }
 
         // Ctrl+Shift+L: toggle live conversion (works in all states)

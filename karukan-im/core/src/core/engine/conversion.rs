@@ -632,6 +632,7 @@ impl InputMethodEngine {
                 self.commit_conversion()
             }
             Keysym::ESCAPE => self.cancel_conversion(),
+            Keysym::SPACE if self.is_alphabet_mode() => self.refine_through_composing(key),
             // Shift+Tab (ISO_Left_Tab on X11) and Shift+Space step back the
             // way Tab and Space step forward: mozc-compatible muscle memory.
             Keysym::ISO_LEFT_TAB => self.prev_candidate(),

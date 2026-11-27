@@ -50,6 +50,10 @@ impl ChainTable {
         self.rules.is_empty()
     }
 
+    pub(super) fn has_key_or_prefix(&self, text: &str) -> bool {
+        self.rules.contains_key(text) || self.prefixes.contains(text)
+    }
+
     /// Append one keystroke to `buf`, then rewrite the longest rule key
     /// that the buffer now ends with.
     pub fn feed(&self, buf: &mut String, ch: char) {

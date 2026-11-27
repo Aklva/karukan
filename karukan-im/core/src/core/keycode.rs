@@ -128,11 +128,11 @@ impl Keysym {
     /// Two families of keys qualify:
     /// * Right-side modifiers — different keyboards map the right CMD/Super
     ///   key to different keysyms (Alt_R, Super_R, Meta_R, Hyper_R), so we
-    ///   accept all of them. The macOS frontend also synthesizes Super_R
-    ///   for the JIS かな key and the lone right-⌘ tap.
+    ///   accept all of them while composing.
     /// * The JIS 変換 key (Henkan) — the dedicated "give me Japanese" key on
     ///   Japanese keyboards under Linux/fcitx5, so JIS users aren't forced
-    ///   onto the right-modifier gesture (issue #33).
+    ///   onto the right-modifier gesture (issue #33). macOS also sends this
+    ///   for the JIS かな key and the lone right-⌘ tap.
     pub fn is_mode_toggle_key(&self) -> bool {
         matches!(
             *self,

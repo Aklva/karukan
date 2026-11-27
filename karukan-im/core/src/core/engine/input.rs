@@ -158,10 +158,7 @@ impl InputMethodEngine {
                 ch.is_ascii_uppercase() || (key.modifiers.shift_key && ch.is_ascii_alphabetic());
 
             if is_shift_alpha {
-                // Shift-alphabet is a temporary per-word mode, not a sticky
-                // toggle: ModeState remembers the mode to restore when this
-                // word is committed, so the next word returns to kana (#37).
-                self.mode.enter_temporary(InputMode::Alphabet);
+                self.mode.set(InputMode::Alphabet);
             }
             let ch = if self.mode.current() == InputMode::Alphabet && is_shift_alpha {
                 ch.to_ascii_uppercase()
@@ -301,11 +298,8 @@ impl InputMethodEngine {
 
                     if is_shift_alpha && self.mode.current() != InputMode::Alphabet {
                         // The live romaji stays live so typing next to it
-                        // can still combine. Shift-alphabet is a temporary per-word mode:
-                        // ModeState remembers the mode to restore on
-                        // commit/cancel, so the next word returns to the
-                        // prior mode (issue #37).
-                        self.mode.enter_temporary(InputMode::Alphabet);
+                        // can still combine.
+                        self.mode.set(InputMode::Alphabet);
                         self.live.shown = false;
                     }
                     let ch = if self.mode.current() == InputMode::Alphabet && is_shift_alpha {
@@ -329,7 +323,7 @@ impl InputMethodEngine {
     pub(super) fn start_emoji_mode(&mut self) -> EngineResult {
         self.clear_composition();
         // Commit/cancel/erase-to-empty end it back in Hiragana.
-        self.mode.enter_temporary(InputMode::Emoji);
+        self.mode.set(InputMode::Emoji);
         self.input_buf.push_direct(':');
         self.refresh_input_state()
     }

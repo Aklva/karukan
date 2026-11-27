@@ -92,10 +92,10 @@ class KarukanInputController: IMKInputController {
         return result.consumed
     }
 
-    /// Send the return-to-hiragana toggle (Super_R) to the engine and apply
+    /// Send the return-to-hiragana toggle (Henkan) to the engine and apply
     /// the resulting actions.
     private func sendKanaToggle(client: any IMKTextInput) {
-        let key = EngineKeyEvent(keysym: KeyCodeMap.superRKeysym, modifiers: KeyModifiers())
+        let key = EngineKeyEvent(keysym: KeyCodeMap.henkanKeysym, modifiers: KeyModifiers())
         if let result = engineClient.processKeySync(key) {
             apply(actions: result.actions, client: client)
         }

@@ -111,6 +111,23 @@ impl Drop for TestEngine {
 }
 
 #[test]
+fn alphabet_indicator_survives_mixed_commit_without_opening_direct_input_ui() {
+    let e = TestEngine::new();
+    disable_live_conversion(&e);
+    for ch in "kanalASCII".chars() {
+        assert!(e.press(ch as u32));
+    }
+    assert!(e.press_with('m' as u32, CONTROL_MASK));
+    assert_eq!(e.commit_text(), "かなASCII");
+    assert_eq!(karukan_engine_is_alphabet_mode(e.ptr()), 1);
+    assert!(!e.press('l' as u32));
+    assert!(!e.has_preedit() && !e.has_candidates() && !e.has_commit());
+    assert_eq!(karukan_engine_has_aux(e.ptr()), 0);
+    assert!(e.press_with('j' as u32, CONTROL_MASK));
+    assert_eq!(karukan_engine_is_alphabet_mode(e.ptr()), 0);
+}
+
+#[test]
 fn test_engine_lifecycle() {
     let _engine = TestEngine::new();
 }

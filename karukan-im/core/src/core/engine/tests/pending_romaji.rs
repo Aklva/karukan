@@ -126,11 +126,11 @@ fn test_editing_scenarios() {
         // Evaluation never crosses the caret: elements right of it stay put
         (
             "type_before_direct_element_combines",
-            &[("kyK", "kyK"), ("←", "kyK@2"), ("o", "きょK@2")],
+            &[("kyK", "kyK"), ("←", "kyK@2"), ("変o", "きょK@2")],
         ),
         (
             "combine_before_converted_and_direct",
-            &[("ky1K", "ky1K"), ("←←", "ky1K@2"), ("o", "きょ1K@2")],
+            &[("ky1K", "ky1K"), ("←←", "ky1K@2"), ("変o", "きょ1K@2")],
         ),
         // Mode transitions never touch the element array
         (

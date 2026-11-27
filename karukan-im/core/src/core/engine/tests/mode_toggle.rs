@@ -10,8 +10,7 @@ fn test_mode_toggle_key_switches_alphabet_to_hiragana() {
     engine.process_key(&press_shift('A'));
     assert!(engine.mode.current() == InputMode::Alphabet);
 
-    // Alt_R press → switch to hiragana mode (mid-composition; the toggle key
-    // is the explicit way out, independent of the per-word auto-revert)
+    // Alt_R press → switch to hiragana mode mid-composition.
     let result = engine.process_key(&press_key(Keysym::ALT_R));
     assert!(result.consumed);
     assert!(engine.mode.current() != InputMode::Alphabet);

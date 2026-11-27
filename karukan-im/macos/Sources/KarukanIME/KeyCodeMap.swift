@@ -50,8 +50,8 @@ enum KeyCodeMap {
     static let eisuKeyCode: UInt16 = 102
     /// Right Command key (kVK_RightCommand), seen in flagsChanged events.
     static let rightCommandKeyCode: UInt16 = 54
-    /// XKB Super_R keysym — the engine's katakana→hiragana toggle.
-    static let superRKeysym: UInt32 = 0xffec
+    /// Dedicated XKB Henkan keysym for an explicit return to kana.
+    static let henkanKeysym: UInt32 = 0xff23
 
     static func modifiers(from flags: NSEvent.ModifierFlags) -> KeyModifiers {
         KeyModifiers(

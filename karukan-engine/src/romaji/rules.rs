@@ -306,24 +306,7 @@ pub fn build_rules(style: SymbolStyle) -> TrieNode {
     trie.insert("vye", "ゔぇ");
     trie.insert("vyo", "ゔょ");
 
-    // Small characters (la, li, lu, le, lo series)
-    trie.insert("la", "ぁ");
-    trie.insert("li", "ぃ");
-    trie.insert("lu", "ぅ");
-    trie.insert("le", "ぇ");
-    trie.insert("lo", "ぉ");
-    trie.insert("lya", "ゃ");
-    trie.insert("lyi", "ぃ");
-    trie.insert("lyu", "ゅ");
-    trie.insert("lye", "ぇ");
-    trie.insert("lyo", "ょ");
-    trie.insert("ltu", "っ");
-    trie.insert("ltsu", "っ");
-    trie.insert("lwa", "ゎ");
-    trie.insert("lka", "ヵ");
-    trie.insert("lke", "ヶ");
-
-    // Alternative small characters (x series)
+    // Small characters (x series)
     trie.insert("xa", "ぁ");
     trie.insert("xi", "ぃ");
     trie.insert("xu", "ぅ");
@@ -413,15 +396,15 @@ mod tests {
     #[test]
     fn test_small_characters() {
         let trie = build_rules(SymbolStyle::default());
-        assert_eq!(trie.search_longest("la".chars()).output.unwrap(), "ぁ");
-        assert_eq!(trie.search_longest("li".chars()).output.unwrap(), "ぃ");
-        assert_eq!(trie.search_longest("lu".chars()).output.unwrap(), "ぅ");
-        assert_eq!(trie.search_longest("le".chars()).output.unwrap(), "ぇ");
-        assert_eq!(trie.search_longest("lo".chars()).output.unwrap(), "ぉ");
-        assert_eq!(trie.search_longest("lya".chars()).output.unwrap(), "ゃ");
-        assert_eq!(trie.search_longest("lyu".chars()).output.unwrap(), "ゅ");
-        assert_eq!(trie.search_longest("lyo".chars()).output.unwrap(), "ょ");
-        assert_eq!(trie.search_longest("ltu".chars()).output.unwrap(), "っ");
+        assert_eq!(trie.search_longest("xa".chars()).output.unwrap(), "ぁ");
+        assert_eq!(trie.search_longest("xi".chars()).output.unwrap(), "ぃ");
+        assert_eq!(trie.search_longest("xu".chars()).output.unwrap(), "ぅ");
+        assert_eq!(trie.search_longest("xe".chars()).output.unwrap(), "ぇ");
+        assert_eq!(trie.search_longest("xo".chars()).output.unwrap(), "ぉ");
+        assert_eq!(trie.search_longest("xya".chars()).output.unwrap(), "ゃ");
+        assert_eq!(trie.search_longest("xyu".chars()).output.unwrap(), "ゅ");
+        assert_eq!(trie.search_longest("xyo".chars()).output.unwrap(), "ょ");
+        assert_eq!(trie.search_longest("xtu".chars()).output.unwrap(), "っ");
     }
 
     #[test]
@@ -542,8 +525,6 @@ mod tests {
         let trie = build_rules(SymbolStyle::default());
         assert_eq!(trie.search_longest("xka".chars()).output.unwrap(), "ヵ");
         assert_eq!(trie.search_longest("xke".chars()).output.unwrap(), "ヶ");
-        assert_eq!(trie.search_longest("lka".chars()).output.unwrap(), "ヵ");
-        assert_eq!(trie.search_longest("lke".chars()).output.unwrap(), "ヶ");
     }
 
     #[test]

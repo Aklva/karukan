@@ -228,53 +228,98 @@ fn test_mixed_hiragana_alphabet_input() {
 }
 
 #[test]
-fn test_shift_alphabet_reverts_to_hiragana_after_commit() {
-    let mut engine = InputMethodEngine::new();
-
-    // Enter alphabet mode via Shift+H from the default Hiragana mode
-    engine.process_key(&press_shift('H'));
-    assert!(engine.mode.current() == InputMode::Alphabet);
-
-    // Type and commit the alphabet word
-    engine.process_key(&press('i'));
-    engine.process_key(&press_key(Keysym::RETURN));
-    assert!(matches!(engine.state(), InputState::Empty));
-
-    // Shift-alphabet is a temporary per-word mode: after commit we are back
-    // in Hiragana, so the next word is converted to kana again (issue #37).
-    assert!(engine.mode.current() == InputMode::Hiragana);
-    engine.process_key(&press('a'));
-    assert_eq!(engine.preedit().unwrap().text(), "あ");
+fn alphabet_survives_composition_end() {
+    for end in [
+        press_key(Keysym::RETURN),
+        press_ctrl(Keysym::KEY_M),
+        press_key(Keysym::BACKSPACE),
+        press_key(Keysym::ESCAPE),
+    ] {
+        let mut engine = InputMethodEngine::new();
+        engine.process_key(&press_shift('A'));
+        engine.process_key(&end);
+        assert!(engine.state().is_empty());
+        assert!(engine.is_alphabet_mode());
+        assert!(!engine.process_key(&press('a')).consumed);
+    }
 }
 
 #[test]
-fn test_shift_alphabet_reverts_to_hiragana_after_cancel() {
+fn empty_alphabet_passes_keys_directly_to_application() {
     let mut engine = InputMethodEngine::new();
-
-    // Enter alphabet mode via Shift+A, type, then cancel
-    engine.process_key(&press_shift('A'));
-    engine.process_key(&press('b'));
-
-    engine.process_key(&press_key(Keysym::ESCAPE));
-    assert!(matches!(engine.state(), InputState::Empty));
-    // Cancelling the temporary alphabet word restores Hiragana
-    assert!(engine.mode.current() == InputMode::Hiragana);
-    engine.process_key(&press('a'));
-    assert_eq!(engine.preedit().unwrap().text(), "あ");
+    let switch = engine.process_key(&press('l'));
+    assert!(switch.consumed);
+    assert!(
+        switch
+            .actions
+            .iter()
+            .all(|a| matches!(a, EngineAction::HideAuxText | EngineAction::HideCandidates))
+    );
+    for key in "karukanl".chars().map(press).chain([
+        press_key(Keysym::SPACE),
+        press_key(Keysym::RETURN),
+        press_ctrl(Keysym::KEY_M),
+        press_ctrl(Keysym::KEY_A),
+        press_ctrl_shift(Keysym::KEY_L),
+        press_key(Keysym::SUPER_R),
+        press_alt(Keysym::ALT_R),
+        press_shift('L'),
+    ]) {
+        let result = engine.process_key(&key);
+        assert!(!result.consumed && result.actions.is_empty());
+        assert!(engine.state().is_empty());
+    }
+    assert!(engine.process_key(&press_ctrl(Keysym::KEY_J)).consumed);
+    assert!(!engine.is_alphabet_mode());
 }
 
 #[test]
-fn test_shift_alphabet_reverts_to_hiragana_after_erase_to_empty() {
+fn mixed_input_commits_as_one_composition() {
     let mut engine = InputMethodEngine::new();
+    type_keys(&mut engine, "watashihalLinux");
+    assert_eq!(engine.input_buf.display(), "わたしはLinux");
+    assert!(engine.process_key(&press_ctrl(Keysym::KEY_J)).consumed);
+    assert!(engine.chunk_breaks.is_empty());
+    type_keys(&mut engine, "wotsukau");
+    let result = engine.process_key(&press_ctrl(Keysym::KEY_M));
+    assert!(
+        result
+            .actions
+            .iter()
+            .any(|a| matches!(a, EngineAction::Commit(t) if t == "わたしはLinuxをつかう"))
+    );
+}
 
-    // Enter alphabet mode via Shift+A
-    engine.process_key(&press_shift('A'));
-    assert!(engine.mode.current() == InputMode::Alphabet);
+#[test]
+fn l_respects_romaji_rules_and_settles_pending() {
+    for (keys, text, alphabet) in [
+        ("zl", "→", false),
+        ("xaxtuxya", "ぁっゃ", false),
+        ("nl", "ん", true),
+        ("kyl", "ky", true),
+    ] {
+        let mut engine = InputMethodEngine::new();
+        type_keys(&mut engine, keys);
+        assert_eq!(engine.input_buf.display(), text);
+        assert!(engine.input_buf.pending().is_empty());
+        assert_eq!(engine.is_alphabet_mode(), alphabet);
+    }
+}
 
-    // Erasing back to an empty buffer ends the temporary alphabet word
-    engine.process_key(&press_key(Keysym::BACKSPACE));
-    assert!(matches!(engine.state(), InputState::Empty));
-    assert!(engine.mode.current() == InputMode::Hiragana);
+#[test]
+fn mode_switch_preserves_caret_and_manual_breaks() {
+    let mut engine = InputMethodEngine::new();
+    type_keys(&mut engine, "ai");
+    engine.process_key(&press_ctrl(Keysym::KEY_J));
+    type_keys(&mut engine, "ue");
+    engine.process_key(&press_key(Keysym::LEFT));
+    for key in [press('l'), press_ctrl(Keysym::KEY_J)] {
+        assert!(engine.process_key(&key).consumed);
+        assert_eq!(engine.input_buf.cursor(), 3);
+        assert_eq!(engine.chunk_breaks, [2]);
+    }
+    engine.process_key(&press_ctrl(Keysym::KEY_J));
+    assert_eq!(engine.chunk_breaks, [2, 3]);
 }
 
 #[test]
@@ -315,4 +360,28 @@ fn test_reset_clears_alphabet_mode() {
 
     engine.reset();
     assert!(engine.mode.current() != InputMode::Alphabet);
+}
+
+#[test]
+fn custom_romaji_table_can_continue_with_l() {
+    let table = karukan_engine::ChainTable::parse_tsv("d\tｄ\nｄla\tか\n");
+    let mut engine = InputMethodEngine::with_config(EngineConfig {
+        romaji_table: Some(std::sync::Arc::new(table)),
+        ..EngineConfig::default()
+    });
+    type_keys(&mut engine, "dla");
+    assert_eq!(engine.input_buf.display(), "か");
+    assert!(!engine.is_alphabet_mode());
+}
+
+#[test]
+fn alphabet_space_edits_an_open_conversion() {
+    let mut engine = InputMethodEngine::new();
+    type_keys(&mut engine, "ai");
+    engine.process_key(&press_key(Keysym::SPACE));
+    engine.process_key(&press('l'));
+    assert!(matches!(engine.state(), InputState::Conversion { .. }));
+    engine.process_key(&press_key(Keysym::SPACE));
+    assert_eq!(engine.input_buf.display(), "あい ");
+    assert!(engine.is_alphabet_mode());
 }

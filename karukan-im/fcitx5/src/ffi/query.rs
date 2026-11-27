@@ -162,6 +162,13 @@ pub extern "C" fn karukan_engine_save_learning(engine: *mut KarukanEngine) {
     engine.engine.save_learning();
 }
 
+/// Whether the current input context is in alphabet mode.
+#[unsafe(no_mangle)]
+pub extern "C" fn karukan_engine_is_alphabet_mode(engine: *const KarukanEngine) -> c_int {
+    let engine = ffi_ref!(engine, 0);
+    engine.engine.is_alphabet_mode().into()
+}
+
 /// Check if the engine is in the Empty (idle) state.
 /// Returns 1 if empty, 0 if composing or converting.
 #[unsafe(no_mangle)]

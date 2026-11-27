@@ -101,34 +101,11 @@ void KarukanState::keyEvent(KeyEvent& keyEvent) {
         return;
     }
 
-    // Initialize kanji converter on first use (model download + load may take time)
+    // Model loading runs in the background. An idle mode switch should
+    // update the indicator without opening the input panel.
     if (!engineInitialized_) {
-        // Show loading message before blocking init
-        {
-            auto& inputPanel = ic_->inputPanel();
-            Text aux;
-            aux.append("Karukan: Loading model...");
-            inputPanel.setAuxUp(aux);
-            ic_->updatePreedit();
-            ic_->updateUserInterface(UserInterfaceComponent::InputPanel);
-        }
-
-        int initResult = karukan_engine_init(rustEngine_);
+        karukan_engine_init(rustEngine_);
         engineInitialized_ = true;
-
-        // Clear loading message
-        {
-            auto& inputPanel = ic_->inputPanel();
-            if (initResult == 0) {
-                inputPanel.setAuxUp(Text());
-            } else {
-                Text aux;
-                aux.append("Karukan: Model load failed");
-                inputPanel.setAuxUp(aux);
-            }
-            ic_->updatePreedit();
-            ic_->updateUserInterface(UserInterfaceComponent::InputPanel);
-        }
     }
 
     // Convert key event
@@ -153,7 +130,8 @@ void KarukanState::keyEvent(KeyEvent& keyEvent) {
     // Capture surrounding text at input start (Empty state) for accurate context.
     // For apps without SurroundingText capability (terminals), this clears
     // the context so stale data doesn't persist.
-    if (karukan_engine_is_empty(rustEngine_) && !isRelease) {
+    const bool alphabet = karukan_engine_is_alphabet_mode(rustEngine_);
+    if (!alphabet && karukan_engine_is_empty(rustEngine_) && !isRelease) {
         captureSurroundingText();
     }
 
@@ -162,6 +140,12 @@ void KarukanState::keyEvent(KeyEvent& keyEvent) {
 
     if (consumed) {
         keyEvent.filterAndAccept();
+    }
+
+    if (alphabet != static_cast<bool>(karukan_engine_is_alphabet_mode(rustEngine_))) {
+        ic_->updateUserInterface(UserInterfaceComponent::StatusArea);
+    } else if (alphabet && !consumed && karukan_engine_is_empty(rustEngine_)) {
+        return;
     }
 
     // Always update UI: some not-consumed keys (e.g., Shift toggle) still
@@ -288,6 +272,7 @@ void KarukanEngine::reset(const InputMethodEntry& entry, InputContextEvent& even
     auto* state = ic->propertyFor(&factory_);
 
     state->reset();
+    ic->updateUserInterface(UserInterfaceComponent::StatusArea);
 }
 
 void KarukanEngine::activate(const InputMethodEntry& entry, InputContextEvent& event) {
@@ -328,6 +313,17 @@ void KarukanEngine::deactivate(const InputMethodEntry& entry, InputContextEvent&
 
     // reset() clears inputPanel (preedit/candidates/aux) and flushes UI
     state->reset();
+    ic->updateUserInterface(UserInterfaceComponent::StatusArea);
+}
+
+std::string KarukanEngine::subModeLabelImpl(const InputMethodEntry&, InputContext& ic) {
+    return karukan_engine_is_alphabet_mode(ic.propertyFor(&factory_)->rustEngine()) ? "A" : "あ";
+}
+
+std::string KarukanEngine::subModeIconImpl(const InputMethodEntry&, InputContext& ic) {
+    return karukan_engine_is_alphabet_mode(ic.propertyFor(&factory_)->rustEngine())
+               ? "input-keyboard"
+               : "fcitx-karukan";
 }
 
 void KarukanEngine::selectCandidate(InputContext* ic, int index) {

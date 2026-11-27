@@ -210,6 +210,9 @@ void karukan_engine_save_learning(KarukanEngine* engine);
  */
 int karukan_engine_is_empty(const KarukanEngine* engine);
 
+/** Whether the current input mode is alphabet. */
+int karukan_engine_is_alphabet_mode(const KarukanEngine* engine);
+
 /* --- Focus handling --- */
 
 /*

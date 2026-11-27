@@ -220,35 +220,25 @@ pub(crate) enum InputMode {
     Emoji,
 }
 
-/// Current [`InputMode`]. Hiragana is the only lasting mode; Alphabet and
-/// Emoji last one composition and end back in Hiragana. Kana in another
-/// script is a conversion (F6–F8, Ctrl+K), not a mode.
+/// Input mode survives the composition, except for the emoji picker.
 #[derive(Debug, Default)]
 pub(crate) struct ModeState {
     current: InputMode,
 }
 
 impl ModeState {
-    /// The current input mode.
     pub(crate) fn current(&self) -> InputMode {
         self.current
     }
 
-    /// Enter a per-composition mode (Alphabet or Emoji).
-    pub(crate) fn enter_temporary(&mut self, mode: InputMode) {
-        debug_assert!(
-            mode != InputMode::Hiragana,
-            "enter_temporary called with {mode:?}"
-        );
+    pub(crate) fn set(&mut self, mode: InputMode) {
         self.current = mode;
     }
 
-    /// End any temporary mode, back to Hiragana. No-op when none is
-    /// active, so the commit/cancel/erase exit sites call it
-    /// unconditionally. This is what returns the next word to kana without
-    /// an explicit toggle key (issue #37).
-    pub(crate) fn exit_temporary(&mut self) {
-        self.current = InputMode::Hiragana;
+    pub(super) fn finish_composition(&mut self) {
+        if self.current == InputMode::Emoji {
+            self.current = InputMode::Hiragana;
+        }
     }
 }
 

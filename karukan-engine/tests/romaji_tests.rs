@@ -213,7 +213,7 @@ fn test_n_variants() {
 
 #[test]
 fn test_small_characters() {
-    assert_converts(&[("la", "ぁ"), ("li", "ぃ"), ("lu", "ぅ"), ("ltu", "っ")]);
+    assert_converts(&[("xa", "ぁ"), ("xi", "ぃ"), ("xu", "ぅ"), ("xtu", "っ")]);
 }
 
 #[test]
@@ -247,7 +247,7 @@ fn test_real_words() {
 
     // Multiple input styles for the same output
     assert_eq!(text("narezzi"), "なれっじ");
-    assert_eq!(text("nareltuzi"), "なれっじ");
+    assert_eq!(text("narextuzi"), "なれっじ");
 }
 
 #[test]

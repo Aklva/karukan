@@ -241,7 +241,21 @@ impl InputBuffer {
         reading
     }
 
-    /// Settle all Romaji keystrokes in place (`ltu` → っ; unmatched
+    /// Settle only the run ending at the caret when switching input modes.
+    pub fn settle_pending(&mut self, romaji: &RomajiConverter) {
+        let range = self.active_run();
+        if !range.is_empty() {
+            let elements: Vec<_> = romaji
+                .convert_flush_spans(&self.pending())
+                .into_iter()
+                .flat_map(settled)
+                .collect();
+            self.cursor = range.start + elements.len();
+            self.elements.splice(range, elements);
+        }
+    }
+
+    /// Settle all Romaji keystrokes in place (`xtu` → っ; unmatched
     /// consonants pass through literally). Called before conversion,
     /// commit, and katakana baking. The caret keeps its distance from the
     /// end, so an end-of-composition caret stays at the end.

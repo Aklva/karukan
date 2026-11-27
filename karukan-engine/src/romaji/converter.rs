@@ -130,7 +130,7 @@ impl RomajiConverter {
         }
     }
 
-    /// Force-convert leftover pending input (`ltu` → っ); characters with no
+    /// Force-convert leftover pending input (`xtu` → っ); characters with no
     /// rule pass through literally (`k` stays `k`). A lone trailing `n`
     /// settles as what `nn` types (ん), since nothing else could have
     /// been meant once the input ends there.
@@ -177,6 +177,19 @@ impl RomajiConverter {
                 keys: s.keys,
             })
             .collect()
+    }
+
+    /// Whether this key extends a live suffix in the active romaji table.
+    pub fn continues_rule(&self, pending: &str, ch: char) -> bool {
+        let mut keys = pending.to_owned();
+        keys.push(ch);
+        pending.char_indices().any(|(at, _)| {
+            let suffix = &keys[at..];
+            match &self.chain {
+                Some(table) => table.has_key_or_prefix(suffix),
+                None => self.trie.walk(suffix.chars()).is_some(),
+            }
+        })
     }
 
     /// Whether `ch` can begin a conversion rule (`k`, `y`, `n` — a later
@@ -403,7 +416,7 @@ mod tests {
     fn test_flush() {
         let c = RomajiConverter::new();
         assert_eq!(c.flush_pending("k"), "k");
-        assert_eq!(c.flush_pending("ltu"), "っ");
+        assert_eq!(c.flush_pending("xtu"), "っ");
         assert_eq!(c.convert_flush("k"), "k");
         assert_eq!(c.convert_flush("kan"), "かん");
         assert_eq!(c.convert_flush("n"), "ん");
