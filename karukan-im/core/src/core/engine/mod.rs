@@ -679,6 +679,9 @@ impl InputMethodEngine {
 
         if self.mode.current() == InputMode::Hiragana && !key.modifiers.any() {
             match key.to_char() {
+                Some('q') if !self.state.is_empty() => {
+                    return self.transliterate(transliterate::Transliteration::FullKatakana);
+                }
                 Some(';')
                     if matches!(self.state, InputState::Conversion { .. })
                         || !self

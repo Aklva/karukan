@@ -376,3 +376,26 @@ fn test_ctrl_h_passes_through_when_empty() {
     let result = engine.process_key(&press_ctrl(Keysym::KEY_H));
     assert!(!result.consumed);
 }
+
+#[test]
+fn katakana_shortcut_converts_the_whole_reading_including_pending_n() {
+    for open_candidates in [false, true] {
+        let mut engine = InputMethodEngine::new();
+        type_keys(&mut engine, "kan;alLinux");
+        engine.process_key(&press_ctrl(Keysym::KEY_J)); // resume kana
+        type_keys(&mut engine, "2hon");
+        if open_candidates {
+            engine.process_key(&press_key(Keysym::SPACE));
+        }
+        let result = engine.process_key(&press('q'));
+        assert!(committed(&result).is_none());
+        assert_eq!(
+            engine.candidates().unwrap().selected_text(),
+            Some("カンアLinux2ホン")
+        );
+        assert_eq!(
+            committed(&engine.process_key(&press_ctrl(Keysym::KEY_J))).as_deref(),
+            Some("カンアLinux2ホン")
+        );
+    }
+}
