@@ -82,7 +82,7 @@ impl InputMethodEngine {
     }
 
     /// Enter the Conversion state already narrowed to `source` — used when
-    /// typing refines a narrowed view, so the view survives the keystroke.
+    /// an edit rebuilds a narrowed view, so the view survives the keystroke.
     pub(super) fn start_conversion_with_filter(&mut self, source: CandidateSource) -> EngineResult {
         if !self.enter_conversion_for_filter() {
             return EngineResult::consumed();
@@ -115,8 +115,8 @@ impl InputMethodEngine {
         let list = self.settle_candidates(view);
         let selected = list.selected_text().unwrap_or(&reading).to_string();
         let preedit = Preedit::with_text_highlighted(&selected);
-        // The aux leads with what the user typed, tail included — typing
-        // refines the view in place, and the selected candidate's own
+        // The aux leads with what the user typed, tail included.
+        // The selected candidate's own
         // reading would otherwise be the only thing on the line, leaving no
         // sign of what is being typed. A predictive entry, whose reading
         // runs past the query, shows both: committing it records under the

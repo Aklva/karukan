@@ -131,7 +131,8 @@ void KarukanState::keyEvent(KeyEvent& keyEvent) {
     // For apps without SurroundingText capability (terminals), this clears
     // the context so stale data doesn't persist.
     const bool alphabet = karukan_engine_is_alphabet_mode(rustEngine_);
-    if (!alphabet && karukan_engine_is_empty(rustEngine_) && !isRelease) {
+    const bool wasEmpty = karukan_engine_is_empty(rustEngine_);
+    if (!alphabet && wasEmpty && !isRelease) {
         captureSurroundingText();
     }
 
@@ -143,7 +144,7 @@ void KarukanState::keyEvent(KeyEvent& keyEvent) {
     }
 
     const bool modeChanged = alphabet != static_cast<bool>(karukan_engine_is_alphabet_mode(rustEngine_));
-    if (!modeChanged && alphabet && !consumed && karukan_engine_is_empty(rustEngine_)) {
+    if (!modeChanged && alphabet && !consumed && wasEmpty) {
         return;
     }
 

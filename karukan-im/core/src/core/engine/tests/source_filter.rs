@@ -305,9 +305,7 @@ fn test_dictionary_view_prefix_matches_from_one_char() {
 }
 
 #[test]
-fn test_typing_narrows_within_the_filtered_view() {
-    // fzf-style: typing while a source view is active keeps the view and
-    // narrows it with the grown reading.
+fn test_typing_commits_the_filtered_selection() {
     let mut engine = InputMethodEngine::new();
     engine.dicts.user = Some(std::sync::Arc::new(dict_from_json(
         r#"[
@@ -323,22 +321,19 @@ fn test_typing_narrows_within_the_filtered_view() {
     assert!(last_aux_text(&result).expect("aux").contains("[変換:📚]"));
     assert_eq!(shown_texts(&engine), vec!["亜", "藍"]);
 
-    // Typing narrows the SAME view: reading grows to あい, only 藍 stays.
     let result = engine.process_key(&press('i'));
-    let aux = last_aux_text(&result).expect("aux");
-    assert!(aux.contains("[変換:📚]"), "aux was: {aux}");
-    assert!(matches!(engine.state(), InputState::Conversion { .. }));
-    assert_eq!(shown_texts(&engine), vec!["藍"]);
-
-    // A pending consonant keeps the view too (tail-aware narrowing).
-    let result = engine.process_key(&press('k'));
-    let aux = last_aux_text(&result).expect("aux");
-    assert!(aux.contains("[変換:📚]"), "aux was: {aux}");
+    assert!(
+        result
+            .actions
+            .iter()
+            .any(|a| matches!(a, EngineAction::Commit(t) if t == "亜"))
+    );
+    assert_eq!(engine.input_buf.display(), "い");
 }
 
 #[test]
 fn test_backspace_widens_within_the_filtered_view() {
-    // The mirror of typing-refine: Backspace shrinks the reading and the
+    // Backspace shrinks the reading and the
     // view re-expands; emptying the buffer exits cleanly.
     let mut engine = InputMethodEngine::new();
     engine.dicts.user = Some(std::sync::Arc::new(dict_from_json(
@@ -463,9 +458,8 @@ fn test_learning_delete_keeps_the_filter() {
 }
 
 #[test]
-fn test_typing_on_empty_view_keeps_view_and_refines() {
-    // A printable key on the empty view extends the reading and stays in
-    // the narrowed view — nothing is committed or lost.
+fn test_typing_on_empty_view_resumes_composition() {
+    // A printable key on the empty view extends the reading in place — nothing is committed or lost.
     let mut engine = engine_with_learned("あい", "愛");
     engine.process_key(&press('a'));
     engine.process_key(&press('i'));
@@ -480,9 +474,7 @@ fn test_typing_on_empty_view_keeps_view_and_refines() {
             .iter()
             .any(|a| matches!(a, EngineAction::Commit(_)))
     );
-    assert!(matches!(engine.state(), InputState::Conversion { .. }));
-    let aux = last_aux_text(&result).expect("aux text action");
-    assert!(aux.contains("[変換:📝]"), "aux was: {aux}");
+    assert!(matches!(engine.state(), InputState::Composing { .. }));
     assert_eq!(engine.input_buf.display(), "あいk");
 }
 
@@ -551,7 +543,9 @@ fn test_pending_tail_narrows_the_learning_view() {
     cycle_expecting(&mut engine, true, CandidateSource::Learning);
     assert_eq!(shown_texts(&engine), vec!["愛", "愛香"]);
 
-    let result = engine.process_key(&press('k'));
+    engine.process_key(&press_ctrl(Keysym::KEY_G));
+    engine.process_key(&press('k'));
+    let result = engine.process_key(&press_ctrl(Keysym::KEY_T));
     let aux = last_aux_text(&result).expect("aux text action");
     assert!(aux.contains("[変換:📝]"), "aux was: {aux}");
     assert_eq!(shown_texts(&engine), vec!["愛香"]);
@@ -578,7 +572,9 @@ fn test_stale_learning_candidate_cannot_swallow_the_tail() {
     engine.process_key(&press_key(Keysym::SPACE));
     cycle_expecting(&mut engine, true, CandidateSource::Learning);
 
-    let result = engine.process_key(&press('k'));
+    engine.process_key(&press_ctrl(Keysym::KEY_G));
+    engine.process_key(&press('k'));
+    let result = engine.process_key(&press_ctrl(Keysym::KEY_T));
     let aux = last_aux_text(&result).expect("aux text action");
     assert!(
         aux.contains("[変換:📝]") && aux.contains("候補なし"),
@@ -805,7 +801,9 @@ fn test_mid_caret_typing_does_not_tail_predict() {
 
     // `k` lands mid-buffer (あk|い): the prediction disappears instead of
     // narrowing as if the reading were あい + tail k.
-    let result = engine.process_key(&press('k'));
+    engine.process_key(&press_ctrl(Keysym::KEY_G));
+    engine.process_key(&press('k'));
+    let result = engine.process_key(&press_ctrl(Keysym::KEY_T));
     let aux = last_aux_text(&result).expect("aux text action");
     assert!(
         aux.contains("[変換:📝]") && aux.contains("候補なし"),
@@ -958,31 +956,20 @@ fn test_conversion_aux_reports_mode_and_chunk_like_composing() {
 }
 
 #[test]
-fn test_typing_in_a_filtered_view_keeps_the_reading_field() {
-    // Regression: typing inside a view suppresses the suggestion, which
-    // clears the chunk grid. Reading the counter off the grid made it (and
-    // the romaji tail) vanish from the second keystroke on, so the field is
-    // split fresh from the buffer instead.
+fn reopening_a_filtered_view_shows_the_edited_reading() {
     let mut engine = engine_in_conversion();
     open_model_view(&mut engine);
 
-    let aux = last_aux_text(&engine.process_key(&press('k'))).expect("aux");
-    assert!(
-        aux.starts_with("[あ][変換:🤖] あいk 2/30"),
-        "aux was: {aux}"
-    );
-
-    let aux = last_aux_text(&engine.process_key(&press('a'))).expect("aux");
-    assert!(
-        aux.starts_with("[あ][変換:🤖] あいか 3/30"),
-        "aux was: {aux}"
-    );
-
-    let aux = last_aux_text(&engine.process_key(&press('s'))).expect("aux");
-    assert!(
-        aux.starts_with("[あ][変換:🤖] あいかs 3/30"),
-        "aux was: {aux}"
-    );
+    for (key, field) in [
+        ('k', "あいk 2/30"),
+        ('a', "あいか 3/30"),
+        ('s', "あいかs 3/30"),
+    ] {
+        engine.process_key(&press_key(Keysym::ESCAPE));
+        engine.process_key(&press(key));
+        let aux = last_aux_text(&engine.process_key(&press_ctrl(Keysym::KEY_I))).expect("aux");
+        assert!(aux.contains(field), "aux was: {aux}");
+    }
 }
 
 #[test]
@@ -1179,7 +1166,7 @@ fn test_ctrl_i_jumps_straight_to_the_ai_view() {
 
 #[test]
 fn test_filtered_view_aux_shows_what_is_being_typed() {
-    // Typing refines the view in place, so the aux has to keep showing the
+    // The aux shows the
     // query — including an unfired romaji tail. It used to show only the
     // selected candidate's own reading, which for a predictive entry runs
     // past what was typed and left no sign of the actual input.
@@ -1203,7 +1190,10 @@ fn test_filtered_view_aux_shows_what_is_being_typed() {
 
     // The tail `d` is unfired, and the surviving entry is predictive: the
     // query leads, its full reading follows.
-    let result = engine.process_key(&press('d'));
+    engine.process_key(&press_key(Keysym::ESCAPE));
+    engine.process_key(&press('d'));
+    engine.process_key(&press_ctrl(Keysym::KEY_T));
+    let result = engine.process_key(&press_ctrl(Keysym::KEY_T));
     let aux = last_aux_text(&result).expect("aux");
     assert!(
         aux.contains("[変換:📚] わせだd → わせだだいがく"),
@@ -1211,7 +1201,10 @@ fn test_filtered_view_aux_shows_what_is_being_typed() {
     );
     assert_eq!(shown_texts(&engine), vec!["早稲田大学"]);
 
-    let result = engine.process_key(&press('a'));
+    engine.process_key(&press_key(Keysym::ESCAPE));
+    engine.process_key(&press('a'));
+    engine.process_key(&press_ctrl(Keysym::KEY_T));
+    let result = engine.process_key(&press_ctrl(Keysym::KEY_T));
     let aux = last_aux_text(&result).expect("aux");
     assert!(
         aux.contains("[変換:📚] わせだだ → わせだだいがく"),

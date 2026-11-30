@@ -1,41 +1,19 @@
 use super::*;
 
 #[test]
-fn test_conversion_char_refines_reading() {
-    let mut engine = InputMethodEngine::new();
-
-    // Type "あい" and enter conversion
-    engine.process_key(&press('a'));
-    engine.process_key(&press('i'));
+fn typing_commits_selection_and_starts_the_next_word() {
+    let mut engine = engine_with_learned("あい", "愛");
+    engine.set_surrounding_context("前", "後");
+    type_keys(&mut engine, "ai");
     engine.process_key(&press_key(Keysym::SPACE));
-    assert!(matches!(engine.state(), InputState::Conversion { .. }));
-
-    // Typing during conversion must NOT commit — it drops back to the
-    // composition and extends the reading (incremental-search feel).
     let result = engine.process_key(&press('k'));
-    assert!(result.consumed);
-    assert!(
-        !result
-            .actions
-            .iter()
-            .any(|a| matches!(a, EngineAction::Commit(_))),
-        "typing must refine, not commit"
-    );
-    assert!(matches!(engine.state(), InputState::Composing { .. }));
-
+    let context = engine.surrounding_context.as_ref().unwrap();
+    assert_eq!(context.left.as_deref(), Some("前愛"));
+    assert_eq!(context.right.as_deref(), Some("後"));
+    assert_eq!(committed(&result).as_deref(), Some("愛"));
+    assert_eq!(engine.input_buf.display(), "k");
     engine.process_key(&press('a'));
-    assert_eq!(engine.input_buf.reading(), "あいか");
-
-    // The refined reading converts and commits as one unit.
-    engine.process_key(&press_key(Keysym::SPACE));
-    assert!(matches!(engine.state(), InputState::Conversion { .. }));
-    let result = engine.process_key(&press_key(Keysym::RETURN));
-    assert!(
-        result
-            .actions
-            .iter()
-            .any(|a| matches!(a, EngineAction::Commit(_)))
-    );
+    assert_eq!(engine.input_buf.display(), "か");
 }
 
 #[test]
@@ -96,9 +74,9 @@ fn committed(result: &EngineResult) -> Option<String> {
 }
 
 #[test]
-fn test_bare_digit_during_conversion_refines_instead_of_selecting() {
-    // Digits are plain text input everywhere: during conversion they extend
-    // the reading like any printable char, never select a candidate.
+fn test_digit_commits_selection_and_starts_the_next_word() {
+    // Digits are plain text input everywhere: during conversion they begin
+    // the next reading like any printable char.
     let mut engine = InputMethodEngine::new();
     engine.dicts.user = Some(std::sync::Arc::new(dict_from_json(
         r#"[{"reading":"あい","candidates":[{"surface":"藍","score":1.0}]}]"#,
@@ -110,8 +88,8 @@ fn test_bare_digit_during_conversion_refines_instead_of_selecting() {
     assert!(matches!(engine.state(), InputState::Conversion { .. }));
 
     let result = engine.process_key(&press('2'));
-    assert!(committed(&result).is_none(), "a digit must not commit");
-    assert_eq!(engine.input_buf.reading(), "あい2");
+    assert_eq!(committed(&result).as_deref(), Some("藍"));
+    assert_eq!(engine.input_buf.reading(), "2");
 }
 
 #[test]
@@ -417,5 +395,20 @@ fn katakana_shortcut_converts_the_whole_reading_including_pending_n() {
             committed(&engine.process_key(&press_ctrl(Keysym::KEY_J))).as_deref(),
             Some("カンアLinux2ホン")
         );
+    }
+}
+
+#[test]
+fn shifted_letter_and_symbol_escape_after_conversion_start_new_input() {
+    for (first, next, reading) in [(press_shift('g'), 'o', "ご"), (press('z'), ';', "；")] {
+        let mut engine = engine_with_learned("にほん", "日本");
+        type_keys(&mut engine, "nihon");
+        engine.process_key(&press_key(Keysym::SPACE));
+        assert_eq!(
+            committed(&engine.process_key(&first)).as_deref(),
+            Some("日本")
+        );
+        engine.process_key(&press(next));
+        assert_eq!(engine.input_buf.display(), reading);
     }
 }

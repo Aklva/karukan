@@ -527,3 +527,18 @@ fn test_ffi_standalone_shift_does_not_toggle_mode() {
         "After standalone Shift, 'a' should still produce hiragana"
     );
 }
+
+#[test]
+fn typing_after_space_emits_commit_and_new_preedit_in_one_event() {
+    let e = TestEngine::new();
+    disable_live_conversion(&e);
+    e.press(XKB_KEY_A);
+    e.press(0x20);
+    let selected = e.preedit().to_owned();
+    assert!(e.press('k' as u32));
+    assert!(e.has_commit() && e.has_preedit());
+    assert_eq!(e.commit_text(), selected);
+    assert_eq!(e.preedit(), "k");
+    e.press(XKB_KEY_A);
+    assert_eq!(e.preedit(), "か");
+}

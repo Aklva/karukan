@@ -652,7 +652,7 @@ impl InputMethodEngine {
                 }
             }
             // Inside a narrowed view Backspace shrinks the reading and
-            // stays in the view — the mirror of typing-refine, so the list
+            // stays in the view, so the list
             // re-expands as the query shrinks. Without a filter it returns
             // to the composition as before.
             Keysym::BACKSPACE if self.state.filter().is_some() => {
@@ -721,18 +721,15 @@ impl InputMethodEngine {
                     }
 
                     // Ctrl+1..9: select and commit that candidate. Bare
-                    // digits refine below like any printable character, so
+                    // digits start the next input like any printable character, so
                     // typing numbers never conflicts with selection.
                     if let Some(digit) = key.keysym.digit_value() {
                         return self.select_shown_candidate(digit);
                     }
                 }
 
-                // A printable character refines instead of committing:
-                // the reading grows and the suggestion rewrites in place,
-                // keeping any active source filter.
-                if key.to_char().is_some() && !key.modifiers.control_key {
-                    return self.refine_through_composing(key);
+                if key.to_char().is_some() && !key.modifiers.super_key {
+                    return self.type_after_selection(key);
                 }
 
                 // Everything else is consumed as a no-op — leaked chords
@@ -743,7 +740,35 @@ impl InputMethodEngine {
         }
     }
 
-    /// Feed a refining keystroke (printable char, Backspace) through the
+    /// Commit the selection before dispatching the same key as fresh input.
+    fn type_after_selection(&mut self, key: &KeyEvent) -> EngineResult {
+        if self
+            .candidates()
+            .and_then(CandidateList::selected_text)
+            .is_none_or(str::is_empty)
+        {
+            return self.in_composing(false, |engine| engine.process_key_composing(key));
+        }
+        let mut result = self.commit_conversion();
+        // Frontends cannot sample surrounding text between the commit
+        // and the next preedit produced by the same key.
+        if let Some(text) = result.actions.iter().find_map(|action| match action {
+            EngineAction::Commit(text) => Some(text),
+            _ => None,
+        }) {
+            let context = self.surrounding_context.as_ref();
+            let mut left = context.and_then(|c| c.left.clone()).unwrap_or_default();
+            left.push_str(text);
+            let right = context.and_then(|c| c.right.clone()).unwrap_or_default();
+            self.set_surrounding_context(&left, &right);
+        }
+        let next = self.dispatch_key(key);
+        result.actions.extend(next.actions);
+        result.consumed = next.consumed;
+        result
+    }
+
+    /// Feed a reading edit (Backspace or alphabet-mode Space) through the
     /// composing path, then re-enter the conversion with the previous
     /// source filter if one was active. With a filter the composing render
     /// is discarded, so its auto-suggest inference is suppressed.
