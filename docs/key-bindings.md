@@ -43,6 +43,7 @@ Karukan のキーバインド一覧です。共通キーバインドは Linux (f
 | PageDown / PageUp | 候補ページの移動 |
 | Ctrl+1〜9 | 表示中の候補を番号で選択・確定 |
 | Enter / Ctrl+J / Ctrl+M | 選択中の候補を確定 |
+| Ctrl+G | 1候補戻る。リスト全体の第1候補または候補なしなら Escape と同じ |
 | Escape | 変換をキャンセル（ひらがなに戻る） |
 | Ctrl+Backspace / Ctrl+Delete | 選択中の学習候補を履歴から削除 |
 | ; | カーソル位置で区切り、別候補が出る範囲を狭める（絞り込み中も表示は維持。[詳細](chunking.md)） |

@@ -691,6 +691,14 @@ impl InputMethodEngine {
                         Keysym::KEY_T | Keysym::KEY_T_UPPER => {
                             return self.cycle_candidate_filter(FilterDirection::Forward);
                         }
+                        Keysym::KEY_G | Keysym::KEY_G_UPPER
+                            if !key.modifiers.shift_key && !key.modifiers.super_key =>
+                        {
+                            if self.candidates().is_some_and(|list| list.cursor() > 0) {
+                                return self.prev_candidate();
+                            }
+                            return self.cancel_conversion();
+                        }
                         // Ctrl+A/B/E/F: the same caret moves as while
                         // composing, dropping back to editing like the
                         // arrow keys above.

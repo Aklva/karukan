@@ -77,7 +77,6 @@ fn test_stray_keys_are_consumed_during_conversion() {
     let cursor = engine.candidates().unwrap().cursor();
 
     for key in [
-        press_ctrl(Keysym(0x0067)), // Ctrl+g (unbound)
         press_ctrl(Keysym(0x0077)), // Ctrl+w (unbound; closes a browser tab)
         press_key(Keysym(0xffc2)),  // F5
     ] {
@@ -375,6 +374,27 @@ fn test_ctrl_h_passes_through_when_empty() {
     let mut engine = InputMethodEngine::new();
     let result = engine.process_key(&press_ctrl(Keysym::KEY_H));
     assert!(!result.consumed);
+}
+
+#[test]
+fn ctrl_g_walks_back_across_pages_then_restores_pending_romaji() {
+    let mut engine = InputMethodEngine::new();
+    type_keys(&mut engine, "kan");
+    engine.process_key(&press_key(Keysym::SPACE));
+    let list = CandidateList::new((0..12).map(|i| Candidate::new(i.to_string())).collect());
+    if let InputState::Conversion { candidates, .. } = &mut engine.state {
+        *candidates = list;
+        candidates.set_cursor(candidates.page_size());
+    }
+    let page_size = engine.candidates().unwrap().page_size();
+    for expected in (0..page_size).rev() {
+        engine.process_key(&press_ctrl(Keysym::KEY_G));
+        assert_eq!(engine.candidates().unwrap().cursor(), expected);
+    }
+    let back = engine.process_key(&press_ctrl(Keysym::KEY_G));
+    assert!(committed(&back).is_none());
+    engine.process_key(&press('a'));
+    assert_eq!(engine.input_buf.display(), "かな");
 }
 
 #[test]

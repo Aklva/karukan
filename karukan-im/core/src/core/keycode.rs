@@ -77,6 +77,8 @@ impl Keysym {
     pub const KEY_E_UPPER: Keysym = Keysym(0x0045); // uppercase 'E'
     pub const KEY_F: Keysym = Keysym(0x0066); // lowercase 'f'
     pub const KEY_F_UPPER: Keysym = Keysym(0x0046); // uppercase 'F'
+    pub const KEY_G: Keysym = Keysym(b'g' as u32);
+    pub const KEY_G_UPPER: Keysym = Keysym(b'G' as u32);
     pub const KEY_H: Keysym = Keysym(0x0068); // lowercase 'h'
     pub const KEY_H_UPPER: Keysym = Keysym(0x0048); // uppercase 'H'
     pub const KEY_I: Keysym = Keysym(0x0069); // lowercase 'i'
