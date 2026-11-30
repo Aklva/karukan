@@ -277,9 +277,9 @@ fn test_alphabet_mode_with_kana_keeps_converting() {
     // freezing at a stale live.text.
     let mut engine = make_live_conversion_engine();
 
-    // "あ" then Shift+letter switches into alphabet mode -> buffer "あA"
+    // "あ" then l switches into alphabet mode -> buffer "あA"
     engine.process_key(&press('a'));
-    engine.process_key(&press_shift('A'));
+    type_keys(&mut engine, "lA");
     assert!(engine.mode.current() == InputMode::Alphabet);
     assert!(karukan_engine::contains_kana(&engine.input_buf.reading()));
 
@@ -306,7 +306,7 @@ fn test_alphabet_mode_pure_latin_preserves_live_text() {
     let mut engine = make_live_conversion_engine();
 
     // Enter alphabet mode with pure latin "Ab".
-    engine.process_key(&press_shift('A'));
+    type_keys(&mut engine, "1lA");
     engine.process_key(&press('b'));
     assert!(engine.mode.current() == InputMode::Alphabet);
     assert!(!karukan_engine::contains_kana(&engine.input_buf.reading()));

@@ -177,17 +177,17 @@ impl InputMethodEngine {
             .unwrap_or_else(|| reading.to_string())
     }
 
-    /// Insert a manual chunk boundary at the caret, then reconvert. A
+    /// Insert a manual chunk boundary at the caret after settling its pending run. A
     /// boundary at the end of the reading takes effect as more text is
     /// typed: the settled text stops reconverting and the next keystroke
     /// starts a fresh chunk.
-    pub(super) fn insert_chunk_break(&mut self) -> EngineResult {
+    pub(super) fn mark_chunk_break(&mut self) {
+        self.edit_with_chunk_breaks(|e| e.input_buf.settle_pending(&e.converters.romaji));
         let pos = self.input_buf.reading_cursor();
         if pos > 0 && !self.chunk_breaks.contains(&pos) {
             self.chunk_breaks.push(pos);
             self.chunk_breaks.sort_unstable();
         }
-        self.refresh_input_state()
     }
 
     /// Run a buffer edit, shifting the manual chunk boundaries with the text
@@ -260,7 +260,7 @@ impl InputMethodEngine {
     }
 
     /// The caret's chunk read off a fresh split of the buffer, so it stands
-    /// whatever state the grid is in: typing inside a filtered view
+    /// whatever state the grid is in: editing with Backspace inside a filtered view
     /// suppresses the suggestion, which clears `self.chunks`, and the aux
     /// counter has to survive that. Empty while the caret is past the last
     /// chunk (a break armed at the end of the reading), which restarts the

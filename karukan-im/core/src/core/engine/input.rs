@@ -146,26 +146,8 @@ impl InputMethodEngine {
             return self.start_emoji_mode();
         }
 
-        // Only handle printable characters without modifiers (except shift)
-        if let Some(ch) = key.to_char()
-            && !key.modifiers.control_key
-            && !key.modifiers.alt_key
-        {
-            // Detect Shift+letter: shift modifier with alphabetic, OR uppercase keysym.
-            // fcitx5 may resolve Shift into the keysym (sending 'A' instead of 'a'+shift),
-            // so we must also check for uppercase to handle both cases.
-            let is_shift_alpha =
-                ch.is_ascii_uppercase() || (key.modifiers.shift_key && ch.is_ascii_alphabetic());
-
-            if is_shift_alpha {
-                self.mode.set(InputMode::Alphabet);
-            }
-            let ch = if self.mode.current() == InputMode::Alphabet && is_shift_alpha {
-                ch.to_ascii_uppercase()
-            } else {
-                ch
-            };
-            return self.start_input(ch);
+        if let Some(ch) = key.to_char() {
+            return self.start_input(ch.to_ascii_lowercase());
         }
         EngineResult::not_consumed()
     }
@@ -178,7 +160,7 @@ impl InputMethodEngine {
         if self.mode.current() == InputMode::Alphabet {
             self.input_buf.push_direct(ch);
         } else {
-            // PassThrough chars (no romaji rule, e.g. `'`, `;`, `<`, `(`) used to
+            // PassThrough chars (no romaji rule, e.g. `'`, `<`, `(`) used to
             // auto-commit immediately, but that prevented users from composing
             // sequences like `「」` or getting symbol variants. Treat them like
             // digits — let them enter Composing and accumulate in the preedit.
@@ -226,8 +208,6 @@ impl InputMethodEngine {
         // Handle Ctrl+key shortcuts
         if key.modifiers.control_key {
             match key.keysym {
-                // Ctrl+J: start a new live-conversion chunk at the caret
-                Keysym::KEY_J | Keysym::KEY_J_UPPER => return self.insert_chunk_break(),
                 // Ctrl+M: commit, like Enter (mozc's MS-IME keymap binds it
                 // the same way). Unbound it would leak to the application,
                 // where a terminal reads Ctrl+M as a bare Enter.
@@ -291,18 +271,14 @@ impl InputMethodEngine {
                     && !key.modifiers.control_key
                     && !key.modifiers.alt_key
                 {
-                    // Detect Shift+letter: shift modifier with alphabetic, OR uppercase keysym.
-                    // fcitx5 may resolve Shift into the keysym (sending 'A' instead of 'a'+shift).
-                    let is_shift_alpha = ch.is_ascii_uppercase()
-                        || (key.modifiers.shift_key && ch.is_ascii_alphabetic());
-
-                    if is_shift_alpha && self.mode.current() != InputMode::Alphabet {
-                        // The live romaji stays live so typing next to it
-                        // can still combine.
-                        self.mode.set(InputMode::Alphabet);
-                        self.live.shown = false;
-                    }
-                    let ch = if self.mode.current() == InputMode::Alphabet && is_shift_alpha {
+                    // fcitx5 may encode Shift in the keysym or the modifier.
+                    let ch = if self.mode.current() == InputMode::Hiragana
+                        && ch.is_ascii_alphabetic()
+                        && (key.modifiers.shift_key || ch.is_ascii_uppercase())
+                    {
+                        self.mark_chunk_break();
+                        ch.to_ascii_lowercase()
+                    } else if key.modifiers.shift_key {
                         ch.to_ascii_uppercase()
                     } else {
                         ch

@@ -415,10 +415,7 @@ fn evaluate_run(run: &str, romaji: &RomajiConverter) -> Vec<Element> {
             if span.text.chars().all(|c| romaji.starts_rule(c)) {
                 span.text.chars().map(Element::Romaji).collect()
             } else {
-                settled(Span {
-                    text: span.text.chars().map(|c| romaji.settle_char(c)).collect(),
-                    keys: span.keys,
-                })
+                settled(romaji.settle_span(span))
             }
         })
         .chain(converted.pending.chars().map(Element::Romaji))

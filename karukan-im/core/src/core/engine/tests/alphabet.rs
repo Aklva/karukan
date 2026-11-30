@@ -19,108 +19,23 @@ fn test_shift_alone_does_not_toggle_mode() {
 }
 
 #[test]
-fn test_shift_letter_enters_alphabet_mode() {
-    let mut engine = InputMethodEngine::new();
-    assert!(engine.mode.current() != InputMode::Alphabet);
-
-    // Shift+A → enters alphabet mode and inputs 'A'
-    engine.process_key(&press_shift('A'));
-    assert!(engine.mode.current() == InputMode::Alphabet);
-    assert!(matches!(engine.state(), InputState::Composing { .. }));
-    assert_eq!(engine.preedit().unwrap().text(), "A");
-
-    // Release shift → no-op
-    engine.process_key(&release_key(Keysym::SHIFT_L));
-    assert!(engine.mode.current() == InputMode::Alphabet); // Still in alphabet mode
-}
-
-#[test]
-fn test_shift_letter_fcitx5_lowercase_keysym() {
-    // fcitx5 sends lowercase keysym 'a' (0x0061) with shift modifier flag
-    let mut engine = InputMethodEngine::new();
-    assert!(engine.mode.current() != InputMode::Alphabet);
-
-    // fcitx5 sends keysym='a' (lowercase!) with modifiers.shift_key=true
-    // This should enter alphabet mode and input uppercase 'A'
-    let event = KeyEvent::new(
-        Keysym(0x0061), // lowercase 'a'
-        KeyModifiers::new().with_shift(true),
-        true,
-    );
-    engine.process_key(&event);
-    assert!(engine.mode.current() == InputMode::Alphabet);
-    assert!(matches!(engine.state(), InputState::Composing { .. }));
-    // Should be uppercase 'A' in preedit
-    assert_eq!(engine.preedit().unwrap().text(), "A");
-}
-
-#[test]
-fn test_shift_letter_in_hiragana_enters_alphabet_and_uppercase() {
-    let mut engine = InputMethodEngine::new();
-
-    // Type some hiragana first
-    engine.process_key(&press('a'));
-    assert_eq!(engine.preedit().unwrap().text(), "あ");
-    assert!(engine.mode.current() != InputMode::Alphabet);
-
-    // Shift press
-    engine.process_key(&press_key(Keysym::SHIFT_L));
-
-    // Shift+a (fcitx5 sends lowercase keysym)
-    let event = KeyEvent::new(Keysym(0x0061), KeyModifiers::new().with_shift(true), true);
-    engine.process_key(&event);
-    assert!(engine.mode.current() == InputMode::Alphabet);
-    assert_eq!(engine.preedit().unwrap().text(), "あA");
-}
-
-#[test]
-fn test_uppercase_keysym_without_shift_flag_enters_alphabet() {
-    // fcitx5 may resolve Shift into the keysym, sending 'A' (0x0041) without
-    // the shift modifier flag. This must still enter alphabet mode.
-    let mut engine = InputMethodEngine::new();
-    assert!(engine.mode.current() != InputMode::Alphabet);
-
-    // Empty state: uppercase keysym without shift flag
-    let event = KeyEvent::new(
-        Keysym(0x0041), // uppercase 'A'
-        KeyModifiers::new(),
-        true,
-    );
-    engine.process_key(&event);
-    assert!(
-        engine.mode.current() == InputMode::Alphabet,
-        "Uppercase keysym should enter alphabet mode even without shift flag"
-    );
-    assert_eq!(engine.preedit().unwrap().text(), "A");
-}
-
-#[test]
-fn test_uppercase_keysym_without_shift_flag_composing() {
-    // Same as above but in Composing state (hiragana already entered)
-    let mut engine = InputMethodEngine::new();
-
-    // Type hiragana first
-    engine.process_key(&press('a'));
-    assert_eq!(engine.preedit().unwrap().text(), "あ");
-    assert!(engine.mode.current() != InputMode::Alphabet);
-
-    // Uppercase keysym without shift flag
-    let event = KeyEvent::new(
-        Keysym(0x0041), // uppercase 'A'
-        KeyModifiers::new(),
-        true,
-    );
-    engine.process_key(&event);
-    assert!(
-        engine.mode.current() == InputMode::Alphabet,
-        "Uppercase keysym should enter alphabet mode during composing"
-    );
-    assert_eq!(engine.preedit().unwrap().text(), "あA");
+fn shifted_letters_start_kana_chunks_in_both_keysym_encodings() {
+    for key in [press_shift('a'), press_shift('A'), press('A')] {
+        let mut engine = InputMethodEngine::new();
+        engine.process_key(&key);
+        assert_eq!(engine.input_buf.display(), "あ");
+        assert!(engine.chunk_breaks.is_empty());
+        type_keys(&mut engine, "kan");
+        engine.process_key(&key);
+        assert_eq!(engine.input_buf.display(), "あかんあ");
+        assert_eq!(engine.chunk_breaks, [3]);
+        assert!(!engine.is_alphabet_mode());
+    }
 }
 
 #[test]
 fn test_shift_symbol_stays_in_hiragana_mode() {
-    // Shift+symbol should NOT enter alphabet mode (only Shift+letter does)
+    // Shift+symbol should NOT enter alphabet mode
     let mut engine = InputMethodEngine::new();
     assert!(engine.mode.current() != InputMode::Alphabet);
 
@@ -136,7 +51,7 @@ fn test_shift_symbol_stays_in_hiragana_mode() {
 
 #[test]
 fn test_shift_digit_stays_in_hiragana_mode() {
-    // Shift+digit should NOT enter alphabet mode (only Shift+letter does)
+    // Shift+digit should NOT enter alphabet mode
     let mut engine = InputMethodEngine::new();
     assert!(engine.mode.current() != InputMode::Alphabet);
 
@@ -154,13 +69,12 @@ fn test_shift_digit_stays_in_hiragana_mode() {
 fn test_alphabet_mode_uppercase_with_shift() {
     let mut engine = InputMethodEngine::new();
 
-    // Shift+A → enters alphabet mode and inputs 'A'
-    engine.process_key(&press_shift('A'));
+    type_keys(&mut engine, "1lA");
     assert!(engine.mode.current() == InputMode::Alphabet);
 
     // Type lowercase 'a' → should be 'a'
     engine.process_key(&press('a'));
-    assert_eq!(engine.preedit().unwrap().text(), "Aa");
+    assert_eq!(engine.preedit().unwrap().text(), "1Aa");
 
     // Shift+a → uppercase 'A' (still in alphabet mode)
     let event = KeyEvent::new(
@@ -170,26 +84,25 @@ fn test_alphabet_mode_uppercase_with_shift() {
     );
     engine.process_key(&event);
     assert!(engine.mode.current() == InputMode::Alphabet);
-    assert_eq!(engine.preedit().unwrap().text(), "AaA");
+    assert_eq!(engine.preedit().unwrap().text(), "1AaA");
 }
 
 #[test]
 fn test_alphabet_mode_direct_input() {
     let mut engine = InputMethodEngine::new();
 
-    // Shift+A → enters alphabet mode and inputs 'A'
-    engine.process_key(&press_shift('A'));
+    type_keys(&mut engine, "1lA");
     assert!(engine.mode.current() == InputMode::Alphabet);
     assert!(matches!(engine.state(), InputState::Composing { .. }));
-    assert_eq!(engine.preedit().unwrap().text(), "A");
+    assert_eq!(engine.preedit().unwrap().text(), "1A");
 
-    // Type 'b' → should be 'Ab' (still in alphabet mode)
+    // Type 'b' → should be '1Ab' (still in alphabet mode)
     engine.process_key(&press('b'));
-    assert_eq!(engine.preedit().unwrap().text(), "Ab");
+    assert_eq!(engine.preedit().unwrap().text(), "1Ab");
 
-    // Type 'c' → should be 'Abc'
+    // Type 'c' → should be '1Abc'
     engine.process_key(&press('c'));
-    assert_eq!(engine.preedit().unwrap().text(), "Abc");
+    assert_eq!(engine.preedit().unwrap().text(), "1Abc");
 }
 
 #[test]
@@ -208,7 +121,8 @@ fn test_mixed_hiragana_alphabet_input() {
     assert_eq!(engine.preedit().unwrap().text(), "わたしは");
     assert!(engine.mode.current() != InputMode::Alphabet);
 
-    // Shift+L → enters alphabet mode, inputs 'L'
+    engine.process_key(&press('l'));
+    // Shift+L in alphabet mode inputs 'L'
     // fcitx5 sends lowercase keysym with shift flag
     let event = KeyEvent::new(
         Keysym(0x006c), // lowercase 'l'
@@ -236,7 +150,7 @@ fn alphabet_survives_composition_end() {
         press_key(Keysym::ESCAPE),
     ] {
         let mut engine = InputMethodEngine::new();
-        engine.process_key(&press_shift('A'));
+        type_keys(&mut engine, "1l");
         engine.process_key(&end);
         assert!(engine.state().is_empty());
         assert!(engine.is_alphabet_mode());
@@ -310,7 +224,7 @@ fn l_respects_romaji_rules_and_settles_pending() {
 fn mode_switch_preserves_caret_and_manual_breaks() {
     let mut engine = InputMethodEngine::new();
     type_keys(&mut engine, "ai");
-    engine.process_key(&press_ctrl(Keysym::KEY_J));
+    engine.process_key(&press(';'));
     type_keys(&mut engine, "ue");
     engine.process_key(&press_key(Keysym::LEFT));
     for key in [press('l'), press_ctrl(Keysym::KEY_J)] {
@@ -318,7 +232,7 @@ fn mode_switch_preserves_caret_and_manual_breaks() {
         assert_eq!(engine.input_buf.cursor(), 3);
         assert_eq!(engine.chunk_breaks, [2]);
     }
-    engine.process_key(&press_ctrl(Keysym::KEY_J));
+    engine.process_key(&press(';'));
     assert_eq!(engine.chunk_breaks, [2, 3]);
 }
 
@@ -333,8 +247,7 @@ fn test_alphabet_mode_aux_text() {
 
     engine.process_key(&press_key(Keysym::ESCAPE));
 
-    // Enter alphabet mode via Shift+A
-    engine.process_key(&press_shift('A'));
+    engine.process_key(&press('l'));
 
     let aux_alpha = engine.format_aux_composing();
     assert!(aux_alpha.starts_with("[A]"));
@@ -354,8 +267,7 @@ fn test_shift_right_alone_does_not_toggle() {
 fn test_reset_clears_alphabet_mode() {
     let mut engine = InputMethodEngine::new();
 
-    // Enter alphabet mode via Shift+A
-    engine.process_key(&press_shift('A'));
+    engine.process_key(&press('l'));
     assert!(engine.mode.current() == InputMode::Alphabet);
 
     engine.reset();

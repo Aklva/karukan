@@ -327,8 +327,8 @@ impl InputMethodEngine {
             .map(|_| format!(" ({})", LEARNING_DELETE_HINT))
             .unwrap_or_default();
         // The input mode leads the line as it does while composing — a
-        // candidate window is open for keystrokes too (typing refines the
-        // reading, Shift+letter switches to direct input), so which mode is
+        // candidate window is open for keystrokes too (l switches to
+        // direct input), so which mode is
         // in force belongs here. Then the active Ctrl+R source filter, so
         // the user knows the window is narrowed (e.g. [あ][変換:📝]).
         let header = match self.state.filter().map(|s| s.emoji()) {

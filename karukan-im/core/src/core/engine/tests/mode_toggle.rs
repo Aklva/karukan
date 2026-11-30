@@ -6,8 +6,8 @@ use super::*;
 fn test_mode_toggle_key_switches_alphabet_to_hiragana() {
     let mut engine = InputMethodEngine::new();
 
-    // Enter alphabet mode via Shift+A
-    engine.process_key(&press_shift('A'));
+    // Enter alphabet mode mid-composition
+    type_keys(&mut engine, "al");
     assert!(engine.mode.current() == InputMode::Alphabet);
 
     // Alt_R press → switch to hiragana mode mid-composition.
@@ -15,7 +15,7 @@ fn test_mode_toggle_key_switches_alphabet_to_hiragana() {
     assert!(result.consumed);
     assert!(engine.mode.current() != InputMode::Alphabet);
 
-    // Clear the composed "A", then type 'a' → should be 'あ' (hiragana mode)
+    // Clear the composition, then type 'a' → should be 'あ' (hiragana mode)
     engine.process_key(&press_key(Keysym::RETURN));
     engine.process_key(&press('a'));
     assert_eq!(engine.preedit().unwrap().text(), "あ");
@@ -40,10 +40,10 @@ fn test_mode_toggle_key_noop_in_hiragana() {
 fn test_mode_toggle_key_during_alphabet_input() {
     let mut engine = InputMethodEngine::new();
 
-    // Enter alphabet mode via Shift+A and type "b"
-    engine.process_key(&press_shift('A'));
+    // Start a mixed composition and type b in alphabet mode
+    type_keys(&mut engine, "al");
     engine.process_key(&press('b'));
-    assert_eq!(engine.preedit().unwrap().text(), "Ab");
+    assert_eq!(engine.preedit().unwrap().text(), "あb");
     assert!(engine.mode.current() == InputMode::Alphabet);
 
     // Alt_R → switch to hiragana
@@ -54,15 +54,15 @@ fn test_mode_toggle_key_during_alphabet_input() {
     // Continue typing → hiragana
     engine.process_key(&press('k'));
     engine.process_key(&press('a'));
-    assert_eq!(engine.preedit().unwrap().text(), "Abか");
+    assert_eq!(engine.preedit().unwrap().text(), "あbか");
 }
 
 #[test]
 fn test_super_r_also_switches_alphabet_to_hiragana() {
     let mut engine = InputMethodEngine::new();
 
-    // Enter alphabet mode via Shift+A
-    engine.process_key(&press_shift('A'));
+    // Enter alphabet mode mid-composition
+    type_keys(&mut engine, "al");
     assert!(engine.mode.current() == InputMode::Alphabet);
 
     // Super_R press → switch to hiragana (one-way)
@@ -75,8 +75,8 @@ fn test_super_r_also_switches_alphabet_to_hiragana() {
 fn test_meta_r_also_switches_alphabet_to_hiragana() {
     let mut engine = InputMethodEngine::new();
 
-    // Enter alphabet mode via Shift+A
-    engine.process_key(&press_shift('A'));
+    // Enter alphabet mode mid-composition
+    type_keys(&mut engine, "al");
     assert!(engine.mode.current() == InputMode::Alphabet);
 
     // Meta_R press → switch to hiragana (one-way)
@@ -92,8 +92,8 @@ fn test_henkan_switches_alphabet_to_hiragana() {
     // gesture (issue #33).
     let mut engine = InputMethodEngine::new();
 
-    // Enter alphabet mode via Shift+A
-    engine.process_key(&press_shift('A'));
+    // Enter alphabet mode mid-composition
+    type_keys(&mut engine, "al");
     assert!(engine.mode.current() == InputMode::Alphabet);
 
     // 変換 press → switch to hiragana (one-way)
@@ -101,7 +101,7 @@ fn test_henkan_switches_alphabet_to_hiragana() {
     assert!(result.consumed);
     assert!(engine.mode.current() == InputMode::Hiragana);
 
-    // Clear the composed "A", then type 'a' → should be 'あ' (hiragana mode)
+    // Clear the composition, then type 'a' → should be 'あ' (hiragana mode)
     engine.process_key(&press_key(Keysym::RETURN));
     engine.process_key(&press('a'));
     assert_eq!(engine.preedit().unwrap().text(), "あ");
@@ -122,7 +122,7 @@ fn test_henkan_noop_in_hiragana_passes_through() {
 #[test]
 fn test_henkan_release_is_not_consumed() {
     let mut engine = InputMethodEngine::new();
-    engine.process_key(&press_shift('A'));
+    type_keys(&mut engine, "al");
     assert!(engine.mode.current() == InputMode::Alphabet);
 
     // A release event must pass through and not switch the mode
@@ -136,7 +136,7 @@ fn test_modified_henkan_chord_is_not_hijacked() {
     // Ctrl+変換 may be an app or fcitx5 shortcut: only the bare press
     // toggles. The chord must not be consumed and must not switch modes.
     let mut engine = InputMethodEngine::new();
-    engine.process_key(&press_shift('A'));
+    type_keys(&mut engine, "al");
     assert!(engine.mode.current() == InputMode::Alphabet);
 
     let result = engine.process_key(&press_ctrl(Keysym::HENKAN));
@@ -146,10 +146,7 @@ fn test_modified_henkan_chord_is_not_hijacked() {
 
 #[test]
 fn test_toggle_key_exits_alphabet_during_conversion() {
-    // Shift+letter refines the reading inside a source-filtered window
-    // (here the AI view) and stays in it, so alphabet mode can be entered
-    // there — and every other key in the Conversion state is a bound action
-    // or a consumed no-op, which used to leave direct input on until commit.
+    // Mode switches also work inside a source-filtered window.
     let mut engine = InputMethodEngine::new();
     engine.process_key(&press('a'));
     engine.process_key(&press('i'));
@@ -157,7 +154,7 @@ fn test_toggle_key_exits_alphabet_during_conversion() {
     engine.process_key(&press_ctrl(Keysym::KEY_I));
     assert!(matches!(engine.state(), InputState::Conversion { .. }));
 
-    engine.process_key(&press_shift('A'));
+    engine.process_key(&press('l'));
     assert!(engine.mode.current() == InputMode::Alphabet);
     assert!(matches!(engine.state(), InputState::Conversion { .. }));
 
@@ -174,5 +171,5 @@ fn test_toggle_key_exits_alphabet_during_conversion() {
     // The next keystrokes are romaji again
     engine.process_key(&press('k'));
     engine.process_key(&press('a'));
-    assert_eq!(engine.input_buf.reading(), "あいAか");
+    assert_eq!(engine.input_buf.reading(), "あいか");
 }

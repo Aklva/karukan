@@ -143,9 +143,9 @@ fn the_shipped_default_makes_kana_input_full_width() {
     assert_eq!(shown_preedit(&result).as_deref(), Some("123"));
 
     engine.process_key(&press_key(Keysym::ESCAPE));
-    engine.process_key(&press_shift('A'));
+    type_keys(&mut engine, "1lA");
     let result = type_keys(&mut engine, "bc, d.");
-    assert_eq!(shown_preedit(&result).as_deref(), Some("Abc, d."));
+    assert_eq!(shown_preedit(&result).as_deref(), Some("1Abc, d."));
 }
 
 #[test]
@@ -269,10 +269,10 @@ fn alphabet_input_always_takes_an_ascii_space() {
         space: SpaceStyle::Full,
         ..EngineConfig::default()
     });
-    engine.process_key(&press_shift('A'));
+    type_keys(&mut engine, "1lA");
     let result = engine.process_key(&press_key(Keysym::SPACE));
 
-    assert_eq!(shown_preedit(&result).as_deref(), Some("A "));
+    assert_eq!(shown_preedit(&result).as_deref(), Some("1A "));
 }
 
 #[test]
@@ -332,14 +332,14 @@ fn the_configured_form_and_both_widths_are_all_offered() {
 
 #[test]
 fn a_settled_symbol_keeps_its_width_when_alphabet_input_starts() {
-    // Shift+A switches the rest of the word to direct input, where the
+    // l switches the rest of the word to direct input, where the
     // width rules do not apply. What was typed before it is already
     // settled, and stays that way.
     let mut engine = engine_on_shipped_defaults();
     engine.converters.kanji = None;
 
     engine.process_key(&press('('));
-    let result = engine.process_key(&press_shift('A'));
+    let result = type_keys(&mut engine, "lA");
     assert_eq!(shown_preedit(&result).as_deref(), Some("（A"));
 
     let result = engine.process_key(&press_key(Keysym::RETURN));
@@ -362,4 +362,18 @@ fn model_output_spaces_follow_the_space_setting() {
 
     let result = engine.process_key(&press_key(Keysym::RETURN));
     assert_eq!(committed(&result).as_deref(), Some("亜　井"));
+}
+
+#[test]
+fn semicolon_escape_requests_full_width_under_half_width_settings() {
+    let mut engine = engine_with_width(WidthRules {
+        ascii_symbol: Width::Half,
+        ..WidthRules::default()
+    });
+    type_keys(&mut engine, ";;kan;;az;");
+    assert_eq!(engine.chunk_breaks, [2]);
+    assert_eq!(engine.input_buf.display(), "かんあ；");
+    set_live_text(&mut engine, "漢亜;");
+    let result = engine.process_key(&press_ctrl(Keysym::KEY_J));
+    assert_eq!(committed(&result).as_deref(), Some("漢亜；"));
 }

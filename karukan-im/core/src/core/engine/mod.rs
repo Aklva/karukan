@@ -145,7 +145,7 @@ pub struct InputMethodEngine {
     /// `conversion_cache`, so unchanged chunks cost a lookup, not an
     /// inference). Empty when not composing.
     chunks: Vec<ComposingChunk>,
-    /// Manual chunk boundaries (reading char positions) inserted with Ctrl+J.
+    /// Manual chunk boundaries (reading char positions) inserted with semicolon or a shifted letter.
     /// Shifted along with edits (`edit_with_chunk_breaks`) and cleared when
     /// the composition ends.
     chunk_breaks: Vec<usize>,
@@ -488,8 +488,7 @@ impl InputMethodEngine {
         // guard — the commit path checks the current mode to decide whether
         // the reading is safe to record in the kana-keyed learning cache.
         // Alphabet is exempt: it only says how the next keystroke is read,
-        // and Shift+letter can enter it here (typing refines the reading
-        // instead of committing).
+        // and l can enter it while the window is open.
         if matches!(self.state, InputState::Conversion { .. })
             && self.mode.current() != InputMode::Alphabet
         {
@@ -569,11 +568,22 @@ impl InputMethodEngine {
                 // width rules: NFKC flattens `　` to ` ` in the prompt, so
                 // the model can only ever answer with the half-width one.
                 let space = self.space_char();
-                self.config
-                    .width
-                    .apply_str(text)
+                // The model normalizes punctuation. Restore the width of typed
+                // semicolons (including z;) in order, just as we restore spaces.
+                let reading = text.contains([';', '；']).then(|| self.input_buf.reading());
+                let mut semicolons = reading
+                    .as_deref()
+                    .unwrap_or("")
                     .chars()
-                    .map(|c| if c.is_whitespace() { space } else { c })
+                    .filter(|c| matches!(c, ';' | '；'));
+                text.chars()
+                    .map(|c| match c {
+                        ';' | '；' => semicolons
+                            .next()
+                            .unwrap_or_else(|| self.config.width.apply(c)),
+                        c if c.is_whitespace() => space,
+                        c => self.config.width.apply(c),
+                    })
                     .collect()
             }
         }
@@ -660,8 +670,32 @@ impl InputMethodEngine {
             if self.is_alphabet_mode() {
                 return self.switch_mode(InputMode::Hiragana);
             }
-            if self.state.is_empty() {
-                return EngineResult::consumed();
+            return match self.state {
+                InputState::Empty => EngineResult::consumed(),
+                InputState::Composing { .. } => self.commit_composing(),
+                InputState::Conversion { .. } => self.commit_conversion(),
+            };
+        }
+
+        if self.mode.current() == InputMode::Hiragana && !key.modifiers.any() {
+            match key.to_char() {
+                Some(';')
+                    if matches!(self.state, InputState::Conversion { .. })
+                        || !self
+                            .converters
+                            .romaji
+                            .continues_rule(&self.input_buf.pending(), ';') =>
+                {
+                    return match self.state {
+                        InputState::Empty => EngineResult::consumed(),
+                        InputState::Composing { .. } => {
+                            self.mark_chunk_break();
+                            self.refresh_input_state()
+                        }
+                        InputState::Conversion { .. } => self.rebreak_conversion(),
+                    };
+                }
+                _ => {}
             }
         }
 

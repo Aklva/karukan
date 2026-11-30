@@ -126,20 +126,20 @@ fn test_editing_scenarios() {
         // Evaluation never crosses the caret: elements right of it stay put
         (
             "type_before_direct_element_combines",
-            &[("kyK", "kyK"), ("←", "kyK@2"), ("変o", "きょK@2")],
+            &[("ky1lK", "ky1K"), ("←⌫", "kyK@2"), ("変o", "きょK@2")],
         ),
         (
             "combine_before_converted_and_direct",
-            &[("ky1K", "ky1K"), ("←←", "ky1K@2"), ("変o", "きょ1K@2")],
+            &[("ky1lK", "ky1K"), ("←←", "ky1K@2"), ("変o", "きょ1K@2")],
         ),
         // Mode transitions never touch the element array
         (
             "mode_toggle_back_keeps_live_romaji",
-            &[("ky1K", "ky1K"), ("変", "ky1K"), ("←←o", "きょ1K")],
+            &[("ky1lK", "ky1K"), ("変", "ky1K"), ("←←o", "きょ1K")],
         ),
         (
             "mode_toggle_after_backspace_combines",
-            &[("kyK", "kyK"), ("⌫", "ky"), ("変o", "きょ")],
+            &[("ky1lK", "ky1K"), ("⌫⌫", "ky"), ("変o", "きょ")],
         ),
         // Deleting the separator between two live runs evaluates the
         // joined keystrokes, matching fresh typing of the remainder

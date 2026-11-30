@@ -203,18 +203,25 @@ fn shared_surface_takes_the_pressed_forms_source() {
     // selects must still be the non-learnable alphanumeric one.
     let mut engine = InputMethodEngine::new();
     engine.learning = Some(LearningCache::new(LearningConfig::default()));
-    engine.process_key(&press_shift('L'));
+    type_keys(&mut engine, "1lL");
     type_keys(&mut engine, "inux");
     engine.process_key(&press_key(Keysym::F10));
     let InputState::Conversion { candidates, .. } = engine.state() else {
         panic!("not converting");
     };
     let selected = candidates.selected().expect("selected");
-    assert_eq!(selected.text, "Linux");
+    assert_eq!(selected.text, "1Linux");
     assert_eq!(selected.source, Some(CandidateSource::Transliteration));
     assert_eq!(selected.description.as_deref(), Some("[半]英数"));
     engine.process_key(&press_key(Keysym::RETURN));
-    assert!(engine.learning.as_ref().unwrap().lookup("Linux").is_empty());
+    assert!(
+        engine
+            .learning
+            .as_ref()
+            .unwrap()
+            .lookup("1Linux")
+            .is_empty()
+    );
 }
 
 #[test]

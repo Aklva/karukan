@@ -90,6 +90,14 @@ impl RomajiConverter {
         }
     }
 
+    /// Settle a fired rule. The explicit z; escape always requests full width.
+    pub fn settle_span(&self, mut span: Span) -> Span {
+        if self.chain.is_none() && span.keys != "z;" {
+            span.text = self.width.apply_str(&span.text);
+        }
+        span
+    }
+
     /// The width a character settles at once it is no longer a live
     /// keystroke. Applied by the caller, which is what knows when that is.
     pub fn width(&self) -> &WidthRules {
@@ -172,10 +180,7 @@ impl RomajiConverter {
         spans
             .into_iter()
             .chain(self.flush_spans(&pending))
-            .map(|s| Span {
-                text: self.width.apply_str(&s.text),
-                keys: s.keys,
-            })
+            .map(|s| self.settle_span(s))
             .collect()
     }
 

@@ -42,26 +42,26 @@ fn test_conversion_char_refines_reading() {
 fn test_alphabet_mode_space_inserts_literal_space() {
     let mut engine = InputMethodEngine::new();
 
-    // Enter alphabet mode via Shift+N
-    engine.process_key(&press_shift('N'));
+    // Start a mixed composition and enter alphabet mode with l
+    type_keys(&mut engine, "1lN");
     assert!(engine.mode.current() == InputMode::Alphabet);
 
     // Type "ew"
     engine.process_key(&press('e'));
     engine.process_key(&press('w'));
-    assert_eq!(engine.preedit().unwrap().text(), "New");
+    assert_eq!(engine.preedit().unwrap().text(), "1New");
 
     // Space → should insert literal space, NOT start conversion
     engine.process_key(&press_key(Keysym::SPACE));
     assert!(matches!(engine.state(), InputState::Composing { .. }));
-    assert_eq!(engine.preedit().unwrap().text(), "New ");
+    assert_eq!(engine.preedit().unwrap().text(), "1New ");
 
     // Type "york"
     engine.process_key(&press('y'));
     engine.process_key(&press('o'));
     engine.process_key(&press('r'));
     engine.process_key(&press('k'));
-    assert_eq!(engine.preedit().unwrap().text(), "New york");
+    assert_eq!(engine.preedit().unwrap().text(), "1New york");
 }
 
 #[test]

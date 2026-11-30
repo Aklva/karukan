@@ -844,7 +844,7 @@ fn test_beam_span_follows_the_chunk_grid() {
 
 #[test]
 fn test_ai_view_respects_a_manual_chunk_break() {
-    // A break the user inserted with Ctrl+J must hold through the explicit
+    // A break the user inserted with semicolon must hold through the explicit
     // conversion too: the AI view converts on the same grid, so the text
     // left of the break stays the conversion the user already saw and only
     // the chunk after it is beamed.
@@ -856,7 +856,7 @@ fn test_ai_view_respects_a_manual_chunk_break() {
 
     engine.process_key(&press('a'));
     engine.process_key(&press('i'));
-    engine.process_key(&press_ctrl(Keysym::KEY_J));
+    engine.process_key(&press(';'));
     engine.process_key(&press('u'));
     engine.process_key(&press('e'));
     assert_eq!(engine.chunk_breaks, vec![2]);
@@ -987,12 +987,12 @@ fn test_typing_in_a_filtered_view_keeps_the_reading_field() {
 
 #[test]
 fn test_filtered_view_aux_shows_the_input_mode() {
-    // Shift+letter switches to direct input without leaving the window, so
+    // l switches to direct input without leaving the window, so
     // the header is the only place that can say so.
     let mut engine = engine_in_conversion();
     open_model_view(&mut engine);
 
-    let aux = last_aux_text(&engine.process_key(&press_shift('A'))).expect("aux");
+    let aux = last_aux_text(&engine.process_key(&press('l'))).expect("aux");
     assert!(aux.starts_with("[A][変換:🤖]"), "aux was: {aux}");
 
     // Alt_R leaves the window standing and re-renders its line, so the
@@ -1002,8 +1002,8 @@ fn test_filtered_view_aux_shows_the_input_mode() {
 }
 
 #[test]
-fn test_ctrl_j_narrows_the_window_without_leaving_the_conversion() {
-    // Ctrl+J splits at the caret while the conversion is on screen: the
+fn test_semicolon_narrows_the_window_without_leaving_the_conversion() {
+    // semicolon splits at the caret while the conversion is on screen: the
     // window shrinks to the text after the break and the source filter
     // survives the rebuild.
     let mut engine = InputMethodEngine::new();
@@ -1017,7 +1017,7 @@ fn test_ctrl_j_narrows_the_window_without_leaving_the_conversion() {
     // A break at the end of the reading arms the next chunk; one at the
     // caret after moving would split. Here the caret sits at the end, so
     // the break lands there and the conversion is rebuilt in place.
-    let result = engine.process_key(&press_ctrl(Keysym::KEY_J));
+    let result = engine.process_key(&press(';'));
     assert!(result.consumed);
     assert_eq!(engine.chunk_breaks, vec![4]);
     assert!(matches!(engine.state(), InputState::Conversion { .. }));
@@ -1043,7 +1043,7 @@ fn test_model_kana_top1_survives() {
 }
 
 #[test]
-fn test_ctrl_j_in_conversion_shows_the_armed_chunk() {
+fn test_semicolon_in_conversion_shows_the_armed_chunk() {
     // Breaking at the end of the reading arms an empty chunk: the counter
     // restarts so the cut is visible, exactly as it does while composing.
     let mut engine = InputMethodEngine::new();
@@ -1052,7 +1052,7 @@ fn test_ctrl_j_in_conversion_shows_the_armed_chunk() {
         engine.process_key(&press(ch));
     }
     engine.process_key(&press_key(Keysym::SPACE));
-    let result = engine.process_key(&press_ctrl(Keysym::KEY_J));
+    let result = engine.process_key(&press(';'));
     let aux = last_aux_text(&result).expect("aux");
     assert!(aux.contains("0/30"), "aux was: {aux}");
 }

@@ -339,6 +339,7 @@ pub fn build_rules(style: SymbolStyle) -> TrieNode {
     trie.insert("]", style.bracket.close());
 
     // Z-special symbols (Google Japanese Input style)
+    trie.insert("z;", "；");
     trie.insert("z/", "・");
     trie.insert("z.", "…");
     trie.insert("z,", "‥");

@@ -68,7 +68,7 @@ fn test_shortcuts_open_no_window() {
     assert!(!opens_window(&live_off), "live off: {:?}", live_off.actions);
     let live_on = engine.process_key(&press_ctrl_shift(Keysym::KEY_L));
     assert!(!opens_window(&live_on), "live on: {:?}", live_on.actions);
-    engine.process_key(&press_shift('A'));
+    engine.process_key(&press('l'));
     assert_eq!(engine.mode.current(), InputMode::Alphabet);
     let back = engine.process_key(&press_key(Keysym::HENKAN));
     assert_eq!(engine.mode.current(), InputMode::Hiragana);

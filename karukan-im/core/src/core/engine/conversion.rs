@@ -691,11 +691,6 @@ impl InputMethodEngine {
                         Keysym::KEY_T | Keysym::KEY_T_UPPER => {
                             return self.cycle_candidate_filter(FilterDirection::Forward);
                         }
-                        // Ctrl+J: split at the caret and rebuild, so the
-                        // alternatives cover only the text after the break.
-                        Keysym::KEY_J | Keysym::KEY_J_UPPER => {
-                            return self.rebreak_conversion();
-                        }
                         // Ctrl+A/B/E/F: the same caret moves as while
                         // composing, dropping back to editing like the
                         // arrow keys above.
@@ -758,12 +753,10 @@ impl InputMethodEngine {
 
     /// Insert a chunk break at the caret without leaving the conversion.
     /// The span is the last chunk, so breaking narrows what the beam
-    /// covers; the rebuilt list keeps the active source filter. The
-    /// intermediate composing render is discarded, so its auto-suggest
-    /// inference is suppressed.
-    fn rebreak_conversion(&mut self) -> EngineResult {
+    /// covers; the rebuilt list keeps the active source filter.
+    pub(super) fn rebreak_conversion(&mut self) -> EngineResult {
         let filter = self.state.filter();
-        self.in_composing(true, |engine| engine.insert_chunk_break());
+        self.mark_chunk_break();
         match filter {
             Some(source) => self.start_conversion_with_filter(source),
             None => self.start_conversion(LearningLookup::Use),
@@ -830,7 +823,7 @@ impl InputMethodEngine {
     }
 
     /// Commit the current conversion
-    fn commit_conversion(&mut self) -> EngineResult {
+    pub(super) fn commit_conversion(&mut self) -> EngineResult {
         if let Some(result) = self.run_selected_command() {
             return result;
         }

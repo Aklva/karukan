@@ -462,10 +462,10 @@ fn test_surrounding_text_char_offset_middle() {
     );
 }
 
-// --- Shift+letter alphabet mode FFI tests ---
+// --- Shift+letter kana input FFI tests ---
 
 #[test]
-fn test_ffi_shift_a_produces_uppercase_a() {
+fn test_ffi_shift_a_starts_kana() {
     let e = TestEngine::new();
 
     // Shift_L press
@@ -474,13 +474,8 @@ fn test_ffi_shift_a_produces_uppercase_a() {
     // 'a' press with ShiftMask (fcitx5 sends lowercase keysym + shift state)
     assert!(e.press_with(XKB_KEY_A, SHIFT_MASK));
 
-    // Preedit should be uppercase "A", not "あ"
     assert!(e.has_preedit());
-    assert_eq!(
-        e.preedit(),
-        "A",
-        "Shift+A should produce 'A' in preedit, not hiragana"
-    );
+    assert_eq!(e.preedit(), "あ");
 }
 
 #[test]
@@ -495,13 +490,9 @@ fn test_ffi_shift_a_after_hiragana() {
     // Shift_L press
     e.press(XKB_KEY_SHIFT_L);
 
-    // 'a' with ShiftMask → should enter alphabet mode and add 'A'
+    // 'a' with ShiftMask → starts another kana chunk
     e.press_with(XKB_KEY_A, SHIFT_MASK);
-    assert_eq!(
-        e.preedit(),
-        "あA",
-        "Shift+A after hiragana should append 'A'"
-    );
+    assert_eq!(e.preedit(), "ああ");
 }
 
 #[test]
@@ -515,11 +506,7 @@ fn test_ffi_uppercase_keysym_without_shift_flag() {
     assert!(e.press(XKB_KEY_A_UPPER));
 
     assert!(e.has_preedit());
-    assert_eq!(
-        e.preedit(),
-        "A",
-        "Uppercase keysym without shift flag should produce 'A', not hiragana"
-    );
+    assert_eq!(e.preedit(), "あ");
 }
 
 #[test]
