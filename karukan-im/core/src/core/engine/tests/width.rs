@@ -377,3 +377,30 @@ fn semicolon_escape_requests_full_width_under_half_width_settings() {
     let result = engine.process_key(&press_ctrl(Keysym::KEY_J));
     assert_eq!(committed(&result).as_deref(), Some("漢亜；"));
 }
+
+#[test]
+fn z_space_and_colon_preserve_explicit_width_on_commit() {
+    let mut engine = engine_with_width(WidthRules {
+        ascii_symbol: Width::Half,
+        ..WidthRules::default()
+    });
+    type_keys(&mut engine, "a:z:z");
+    engine.process_key(&press_shift(';'));
+    engine.process_key(&press_shift_key(Keysym::SPACE));
+    type_keys(&mut engine, "z ");
+    assert_eq!(engine.input_buf.display(), "あ:：： 　");
+    set_live_text(&mut engine, "亜:::  ");
+    let result = engine.process_key(&press_key(Keysym::RETURN));
+    assert_eq!(committed(&result).as_deref(), Some("亜:：： 　"));
+}
+
+#[test]
+fn z_space_inserts_at_the_caret_and_the_next_space_converts() {
+    let mut engine = engine_on_shipped_defaults();
+    type_keys(&mut engine, "ai");
+    engine.process_key(&press_key(Keysym::LEFT));
+    let result = type_keys(&mut engine, "z ");
+    assert_eq!(shown_preedit(&result).as_deref(), Some("あ　い"));
+    engine.process_key(&press_key(Keysym::SPACE));
+    assert!(matches!(engine.state, InputState::Conversion { .. }));
+}

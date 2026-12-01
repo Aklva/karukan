@@ -90,9 +90,9 @@ impl RomajiConverter {
         }
     }
 
-    /// Settle a fired rule. The explicit z; escape always requests full width.
+    /// Settle a fired rule. The explicit space, colon and semicolon escapes request full width.
     pub fn settle_span(&self, mut span: Span) -> Span {
-        if self.chain.is_none() && span.keys != "z;" {
+        if self.chain.is_none() && !matches!(span.keys.as_str(), "z " | "z:" | "z;") {
             span.text = self.width.apply_str(&span.text);
         }
         span

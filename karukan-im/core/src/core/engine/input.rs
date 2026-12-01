@@ -188,7 +188,7 @@ impl InputMethodEngine {
     }
 
     /// Insert the configured space after the active elements. Bare Space
-    /// converts mid-composition, so Shift+Space is the only way to put a
+    /// converts mid-composition, so Shift+Space inserts a
     /// space into a composition — and the width wanted there is the
     /// everyday one, not the exception Shift+Space commits from Empty.
     pub(super) fn input_space(&mut self) -> EngineResult {
@@ -257,6 +257,16 @@ impl InputMethodEngine {
                 let space = self.space_char();
                 self.input_char(space)
             }
+            Keysym::SPACE
+                if !key.modifiers.any()
+                    && self.mode.current() == InputMode::Hiragana
+                    && self
+                        .converters
+                        .romaji
+                        .continues_rule(&self.input_buf.pending(), ' ') =>
+            {
+                self.input_char(' ')
+            }
             // Tab triggers conversion that bypasses the learning cache, so users
             // can escape stale or unwanted learned entries (mozc binds Tab to a
             // different conversion path — PredictAndConvert — in the same spirit).
@@ -278,6 +288,11 @@ impl InputMethodEngine {
                     {
                         self.mark_chunk_break();
                         ch.to_ascii_lowercase()
+                    } else if ch == ';'
+                        && key.modifiers.shift_key
+                        && self.mode.current() == InputMode::Hiragana
+                    {
+                        ':'
                     } else if key.modifiers.shift_key {
                         ch.to_ascii_uppercase()
                     } else {

@@ -564,24 +564,23 @@ impl InputMethodEngine {
         match self.mode.current() {
             InputMode::Alphabet | InputMode::Emoji => text.to_string(),
             InputMode::Hiragana => {
-                // Spaces follow `[symbol] space` the way symbols follow the
-                // width rules: NFKC flattens `　` to ` ` in the prompt, so
-                // the model can only ever answer with the half-width one.
-                let space = self.space_char();
-                // The model normalizes punctuation. Restore the width of typed
-                // semicolons (including z;) in order, just as we restore spaces.
-                let reading = text.contains([';', '；']).then(|| self.input_buf.reading());
-                let mut semicolons = reading
-                    .as_deref()
-                    .unwrap_or("")
-                    .chars()
-                    .filter(|c| matches!(c, ';' | '；'));
+                // Restore the typed widths of z escapes after model normalization.
+                let reading = if text.contains([' ', '　', ':', '：', ';', '；']) {
+                    self.input_buf.reading()
+                } else {
+                    String::new()
+                };
+                let mut spaces = reading.chars().filter(|c| matches!(c, ' ' | '　'));
+                let mut colons = reading.chars().filter(|c| matches!(c, ':' | '：'));
+                let mut semicolons = reading.chars().filter(|c| matches!(c, ';' | '；'));
                 text.chars()
                     .map(|c| match c {
+                        ' ' | '　' => spaces.next().unwrap_or_else(|| self.space_char()),
+                        ':' | '：' => colons.next().unwrap_or_else(|| self.config.width.apply(c)),
                         ';' | '；' => semicolons
                             .next()
                             .unwrap_or_else(|| self.config.width.apply(c)),
-                        c if c.is_whitespace() => space,
+                        c if c.is_whitespace() => self.space_char(),
                         c => self.config.width.apply(c),
                     })
                     .collect()
